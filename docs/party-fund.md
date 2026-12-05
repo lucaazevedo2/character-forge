@@ -2,7 +2,7 @@
 
 Party Fund reuses forge_parties, forge_party_members, forge_party_access, and the existing cloud character records. It does not create another party or membership system.
 
-The full install SQL is in supabase/party-fund.sql. It creates only party_fund, party_stash_items, and party_transactions. The migration is already installed in the project's Supabase backend.
+The full install SQL is in supabase/party-fund.sql. It creates only party_fund, party_stash_items, and party_transactions. Apply subsequent party fund migrations in supabase/migrations after the full install SQL on a fresh database.
 
 Authenticated members can read through RLS. Direct client writes are not granted. The security-definer RPCs explicitly check active account and existing party access; character transfers additionally check ownership, linked membership, and expected save revision. Existing authenticated guest members retain the party system's existing access rules.
 
@@ -13,6 +13,8 @@ Coin arithmetic uses integer copper and matches ForgeCoinMath, including spendin
 Items come from saved character equipment, preserving full JSON metadata. Equipped and attuned state are cleared. Taking items adds them to the acting character and reduces the stash atomically. Undo returns an item only when its original stash entry has not been taken, edited, or removed, so it cannot duplicate items.
 
 The header entry opens a desktop modal or mobile bottom sheet. Equipment pointer dragging exposes the fund drop zone without committing a reorder; the equipment details button provides the keyboard alternative. Party transaction INSERT events trigger refreshes, with a 15-second polling fallback and manual Refresh.
+
+The DM can queue mundane and magic items from Item Explorer and enter each coin denomination in a single deposit. The same RPC commits the stash items, coin balances, and one history record, without requiring an acting character.
 
 ## Verification
 

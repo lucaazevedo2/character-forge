@@ -1,5 +1,10 @@
 # Character Forge — Changelog
 
+## 2.2.2 — DM party fund deposits (December 5, 2026)
+
+- DMs can open Item Explorer from the party fund and queue multiple mundane or magic items with quantities.
+- Enter any combination of coin denominations and add them alongside items in a single deposit. History records the coin breakdown, items, and optional note.
+
 ## 2.2.1 — Compendium rules and lineage references (December 4, 2026)
 
 - Imported 87 lineage source pages with sourcebook variants, subraces, setting-specific options, labeled Unearthed Arcana, and 48 responsive tables.
