@@ -1,5 +1,11 @@
 # Character Forge — Changelog
 
+## 2.2.1 — Compendium rules and lineage references (December 4, 2026)
+
+- Imported 87 lineage source pages with sourcebook variants, subraces, setting-specific options, labeled Unearthed Arcana, and 48 responsive tables.
+- Restored stat blocks, spell and roll tables, feature headings, and subclass jump links. Class progression headers stay visible when scrolling.
+- Added race and background summaries, expanded race search, and added an automated rules-dump audit. Character creation mechanics and existing feature help remain intact.
+
 ## 2.2.0 — Classes, races, and backgrounds in the compendium (November 22, 2026)
 
 - Added searchable class pages for all 13 classes with illustrated cards, level 1–20 tables, class feature links, and subclass sections.

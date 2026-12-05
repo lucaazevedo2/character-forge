@@ -7,10 +7,188 @@ function providedRuleName(name){
  if(text==='Converting Spell Slot')text='Converting a Spell Slot to Sorcery Points';
  return text.replace(/[^a-z0-9]/gi,'').toLowerCase();
 }
-function providedRulesHTML(text){
- // The supplied plain-text export includes flattened tables. Retain every line
- // and escape it; never interpret uploaded content as markup or executable code.
- return '<div class="provided-rules-copy">'+esc(text)+'</div>';
+const providedSourceBooks = new Set([
+ "Player's Handbook", "Dungeon Master's Guide", "Dungeon Master’s Guide",
+ "Xanathar's Guide to Everything", "Tasha's Cauldron of Everything", "Sword Coast Adventurer's Guide",
+ "Mythic Odysseys of Theros", "Eberron: Rising from the Last War", "Bigby Presents: Glory of the Giants",
+ "Van Richten's Guide to Ravenloft", "Guildmaster's Guide to Ravnica", "Fizban's Treasury of Dragons",
+ "Explorer's Guide to Wildemount", "Dragonlance: Shadow of the Dragon Queen", "Amonkhet", "Plane Shift: Kaladesh"
+]);
+const providedSourceGroup = /^(?:(?:Archived )?Unearthed Arcana$|The following domains are designed for )/;
+const providedSourceLine = line => providedSourceBooks.has(line) || /^(?:Source: )?Unearthed Arcana \d/.test(line || '');
+const providedOrdinal = /^(?:[1-9]|1\d|20)(?:st|nd|rd|th)(?:[–-](?:[1-9]|1\d|20)(?:st|nd|rd|th))?$/;
+
+function providedRulesTable(headers, rows, caption = '', rowHeading = esc) {
+ return '<div class="provided-rules-table" tabindex="0" role="region" aria-label="' +
+  esc(caption || headers[0] + ' and ' + headers[1]) + '"><table>' +
+  (caption ? '<caption>' + esc(caption) + '</caption>' : '') +
+  '<thead><tr>' + headers.map(cell => '<th scope="col">' + esc(cell) + '</th>').join('') +
+  '</tr></thead><tbody>' + rows.map(([label, ...cells]) => '<tr><th scope="row">' +
+   rowHeading(label) + '</th>' + cells.map((cell, index) => '<td>' + (/\bSpells?$/i.test(headers[index + 1]) ? ForgeReferenceFormat.spellCells(cell) : esc(cell)) + '</td>').join('') + '</tr>').join('') +
+  '</tbody></table></div>';
+}
+
+function providedSourceTable(lines, start, headers, subclassLink) {
+ let next = start;
+ let html = '';
+ let caption = '';
+ let rowHeading = subclassLink;
+ let rows = [];
+ const flush = () => {
+  if (rows.length) html += providedRulesTable(headers, rows, caption, rowHeading);
+  rows = [];
+ };
+ while (next < lines.length) {
+  if (providedSourceGroup.test(lines[next])) {
+   flush();
+   const group = lines[next++];
+   if (group.endsWith('.')) {
+    html += '<p>' + esc(group) + '</p>';
+    caption = '';
+   } else {
+    caption = group;
+    rowHeading = esc;
+   }
+   continue;
+  }
+  if (!providedSourceLine(lines[next + 1])) break;
+  const name = lines[next++];
+  const books = [];
+  while (providedSourceLine(lines[next])) books.push(lines[next++]);
+  rows.push([name, books.join(' · ')]);
+ }
+ flush();
+ return {html, next};
+}
+
+function providedLevelTable(lines, start) {
+ const header = lines[start];
+ const column = lines[start + 1] || '';
+ const standard = /^(?:[A-Z][a-z]+ (?:Slot )?)?Levels?$/;
+ if (!standard.test(header) || !/^(?:.*Spells?|Sorcery Point Cost|Maximum Ki Points for a Spell|Number of Runes|Banishes Creatures of CR.*)$/.test(column)) return null;
+
+ const headers = [header, column];
+ let next = start + 2;
+ while (headers.length < 6 && /^\w+ (?:Moon )?Spells$/.test(lines[next] || '')) headers.push(lines[next++]);
+ if (!providedOrdinal.test(lines[next])) return null;
+
+ const rows = [];
+ while (providedOrdinal.test(lines[next])) {
+  const row = [lines[next++]];
+  for (let index = 1; index < headers.length; index++) {
+   const value = lines[next];
+   if (!value || providedOrdinal.test(value)) return null;
+   next++;
+   let cell = value;
+   while (lines[next] === ',' && lines[next + 1]) {
+    cell += ', ' + lines[next + 1];
+    next += 2;
+   }
+   row.push(cell);
+  }
+  rows.push(row);
+ }
+ return {html: providedRulesTable(headers, rows), next};
+}
+
+function providedBeastShapes(lines, start) {
+ const headers = ['Level', 'Max. CR', 'Limitations', 'Example'];
+ if (lines.slice(start, start + 5).join('|') !== 'Beast Shapes|' + headers.join('|')) return null;
+ const next = start + 16;
+ const cells = lines.slice(start + 5, next);
+ if (cells[0] !== '2nd' || cells[4] !== '4th' || cells[8] !== '8th') return null;
+ return {
+  html: providedRulesTable(headers, [cells.slice(0, 4), cells.slice(4, 8), [...cells.slice(8, 10), '—', cells[10]]], 'Beast Shapes'),
+  next
+ };
+}
+
+const providedRollTables = {
+ 'Experimental Elixir': ['d6', 'Effect', 6, 4],
+ 'Wild Magic': ['d8', 'Effect', 8, 1],
+ 'Spirit Tales': ['Bardic Insp. Die', 'Tale Told Through You', 12, 2],
+ 'Merciful Mask': ['d6', 'Mask Appearance', 6, 1],
+ 'Feywild Gifts': ['d6', 'Gift', 6, 1],
+ 'Swarm Appearance': ['d4', 'Appearance', 4, 1],
+ 'Manifestations of Order': ['d6', 'Manifestation', 6, 1],
+ "Genie's Vessel": ['d6', 'Vessel', 6, 1]
+};
+const providedJoinLines = lines => lines.join(' ').replace(/ +([,.;:!?])/g, '$1');
+
+function providedRollTable(lines, start) {
+ const caption = lines[start] === 'd6' && lines[start + 1] === 'Map Form' ? '' : lines[start];
+ const definition = caption ? Object.hasOwn(providedRollTables, caption) && providedRollTables[caption] : ['d6', 'Map Form', 6, 1];
+ if (!definition) return null;
+ const [die, effect, count, lastCellLength] = definition;
+ const header = start + (caption ? 1 : 0);
+ if (lines[header] !== die || lines[header + 1] !== effect) return null;
+
+ let next = header + 2;
+ const rows = [];
+ for (let roll = 1; roll <= count; roll++) {
+  if (lines[next++] !== String(roll)) return null;
+  const end = roll === count ? next + lastCellLength : lines.indexOf(String(roll + 1), next);
+  if (end <= next || end > lines.length) return null;
+  rows.push([String(roll), providedJoinLines(lines.slice(next, end))]);
+  next = end;
+ }
+ return {html: providedRulesTable([die, effect], rows, caption), next};
+}
+
+function providedSurgeTable(lines, start) {
+ const caption = 'Wild Magic Surge';
+ const headers = ['d100', 'Effect', 'd100', 'Effect'];
+ if (lines.slice(start, start + 5).join('|') !== [caption, ...headers].join('|')) return null;
+ const rows = [];
+ let next = start + 5;
+ const isRange = line => /^\d{2}-\d{2}$/.test(line || '');
+ while (isRange(lines[next])) {
+  const range = lines[next++];
+  const effectStart = next;
+  while (next < lines.length && !isRange(lines[next])) next++;
+  rows.push([range, providedJoinLines(lines.slice(effectStart, next))]);
+ }
+ if (rows.length !== 50) return null;
+ // Use one roll/effect pair per row so the table stays readable on narrow screens.
+ rows.sort(([left], [right]) => left.localeCompare(right));
+ return {html: providedRulesTable(headers.slice(0, 2), rows, caption), next};
+}
+
+function providedRulesHTML(text, subclassLink = esc) {
+ const lines = ForgeReferenceFormat.tokenize(text);
+ let html = '';
+ let pending = [];
+ const flush = () => {
+  html += ForgeReferenceFormat.prose(pending);
+  pending = [];
+ };
+ for (let index = 0; index < lines.length;) {
+  const line = lines[index];
+  const structure = lines[index + 1] === 'Source' && providedSourceLine(lines[index + 3])
+   ? providedSourceTable(lines, index + 2, [line, 'Source'], subclassLink)
+   : providedLevelTable(lines, index) ||
+     (line === 'Beast Shapes' ? providedBeastShapes(lines, index) : providedRollTable(lines, index)) ||
+     (line === 'Wild Magic Surge' ? providedSurgeTable(lines, index) : null) ||
+     ForgeReferenceFormat.namedTable(lines, index, providedRulesTable) ||
+     (ForgeReferenceFormat.creatureAt(lines, index) ? ForgeReferenceFormat.creature(lines, index) : null);
+  if (structure?.html) {
+   flush();
+   html += structure.html;
+   index = structure.next;
+   continue;
+  }
+  // A short standalone caption directly preceding a recognized table belongs above that table.
+  if (line.length <= 75 && (providedLevelTable(lines, index + 1) ||
+    ForgeReferenceFormat.namedTable(lines, index + 1, providedRulesTable))) {
+   flush();
+   html += '<p class="provided-rules-heading"><strong>' + esc(line) + '</strong></p>';
+  } else {
+   pending.push(line);
+  }
+  index++;
+ }
+ flush();
+ return '<div class="provided-rules-copy class-rules-copy">' + html + '</div>';
 }
 function providedFeatureText(f,source){
  if(f.characterOverride)return null;
@@ -25,14 +203,14 @@ function providedFeatureText(f,source){
  return text||null;
 }
 const classRulesBeforeSupplied=classRulesContent;
-classRulesContent=function(f,source){
+classRulesContent=function(f,source,subclassLink){
  const text=providedFeatureText(f,source);
- return text?{html:providedRulesHTML(text),label:'Provided full rules · 2014'}:classRulesBeforeSupplied(f,source);
+ return text?{html:providedRulesHTML(text,subclassLink),label:'Provided full rules · 2014'}:classRulesBeforeSupplied(f,source);
 };
 const subclassRulesBeforeSupplied=subclassRulesContent;
-subclassRulesContent=function(f,source){
+subclassRulesContent=function(f,source,subclassLink){
  const text=providedFeatureText(f,source);
- return text?{html:providedRulesHTML(text),label:'Provided full rules · 2014'}:subclassRulesBeforeSupplied(f,source);
+ return text?{html:providedRulesHTML(text,subclassLink),label:'Provided full rules · 2014'}:subclassRulesBeforeSupplied(f,source);
 };
 // Feat exports split inline links onto separate lines. Reflow only these descriptions.
 function providedFeatRulesHTML(text){

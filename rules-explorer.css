@@ -16,7 +16,7 @@
 }
 .rules-explorer h3 { margin: 1.25rem 0 .6rem; }
 .rules-explorer h4 { margin: 1rem 0 .35rem; }
-.rules-explorer :is(h2, h3, h4) { scroll-margin-top: 6rem; }
+.rules-explorer :is(h2, h3, h4, .rules-subclass) { scroll-margin-top: 6rem; }
 .rules-explorer p { margin: .5rem 0 .9rem; }
 .rules-explorer a { color: var(--gold); text-decoration: underline; text-underline-offset: .18em; }
 .rules-explorer a:hover { color: var(--parchment); }
@@ -123,8 +123,30 @@
   font-size: .75rem;
   font-weight: 500;
 }
-.rules-subclass summary { padding: .25rem 0; }
-.rules-subclass[open] summary { border-bottom: 1px solid var(--stone-hi); padding-bottom: .5rem; }
+.rules-subclass > summary { padding: .4rem 0; }
+.rules-subclass > summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: .2rem;
+  border-radius: .15rem;
+}
+.rules-subclass[open] > summary {
+  border-bottom: 1px solid var(--stone-hi);
+  padding-bottom: .6rem;
+}
+.rules-subclass-body { padding-top: .75rem; }
+.rules-subclass-body > p { max-width: 76ch; }
+.rules-subclass-feature {
+  padding: .85rem 0;
+  border-bottom: 1px solid var(--stone);
+}
+.rules-subclass-feature h4 {
+  color: var(--gold);
+  font-size: 1.05rem;
+  line-height: 1.4;
+  margin: 0 0 .55rem;
+}
+.rules-subclass-feature p { max-width: 76ch; }
+.rules-subclass-feature > :last-child { margin-bottom: 0; }
 .rules-race-source { margin-block: 1.8rem; }
 
 @media (max-width: 680px) {
@@ -175,3 +197,93 @@
   .rules-race-overview { grid-template-columns: minmax(0, 1fr); }
   .rules-race-art { width: min(100%, 18rem); }
 }
+
+.rules-progression {
+  max-height: min(33rem, 70vh);
+  overscroll-behavior-inline: contain;
+}
+.rules-progression table { border-collapse: separate; border-spacing: 0; }
+.rules-progression thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel2);
+}
+.rules-progression tbody tr:nth-child(even) { background: var(--panel2); }
+.rules-progression :is(th, td) { border-width: 0 1px 1px 0; }
+.rules-progression :is(th, td):last-child { border-inline-end: 0; }
+:is(.rules-progression, .rules-option-catalog summary):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: .15rem;
+}
+
+.reference-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: .65rem 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--stone-hi);
+  border-radius: .55rem;
+  background: var(--panel2);
+}
+.reference-fields:empty,
+.reference-traits:empty { display: none; }
+.reference-fields > div { min-width: 0; padding: .55rem .8rem; }
+.reference-fields dt {
+  margin-bottom: .15rem;
+  color: var(--gold);
+  font-size: .875rem;
+  font-weight: 700;
+}
+.reference-fields dd, .reference-traits dd { margin: 0; }
+.reference-traits { margin: .75rem 0; }
+.reference-traits > div {
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--stone);
+}
+.reference-traits dt {
+  margin-bottom: .17rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+.reference-traits dd { max-width: 76ch; }
+.rules-race-variants {
+  padding-inline-start: clamp(.45rem, 2vw, 1rem);
+  border-inline-start: 2px solid var(--stone-hi);
+}
+.rules-race-variant :is(p, dd),
+.rules-background-summary p { max-width: 76ch; }
+.rules-background-summary {
+  margin-block: 1rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--stone-hi);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.rules-background-summary > h2,
+.rules-background-feature > h2 { margin-top: 0; }
+.rules-option-catalog {
+  margin: .8rem 0;
+  padding: .6rem .8rem;
+  border: 1px solid var(--stone-hi);
+  border-radius: .55rem;
+  background: var(--panel);
+}
+.rules-option-list { margin-top: .55rem; }
+.rules-option-list > section:last-child { border: 0; }
+
+.rules-lineage {
+  margin-block: 1.5rem;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.rules-lineage > :is(p, ul, ol) { max-width: 76ch; }
+.rules-lineage li + li { margin-top: .35rem; }
+.rules-lineage :is(h3, h4, h5, h6) {
+  margin-block: 1.1em .5em;
+  color: var(--gold);
+}
+.rules-lineage :is(h5, h6) { font-size: 1rem; }
+.rules-lineage-toc-level-4 { padding-inline-start: .65rem; }
+.rules-lineage-toc-level-5,
+.rules-lineage-toc-level-6 { padding-inline-start: 1.3rem; }

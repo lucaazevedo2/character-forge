@@ -33,3 +33,10 @@
 - Compact party members should have no rectangular card or surrounding box. Clip damage tint precisely to the circular portrait, with a small name beneath it.
 
 - Give the assigned DM a separate portrait area between the main character identity and the party list on desktop; keep it distinct from player portraits on mobile too.
+
+## Rules reference imports
+
+- Apply the same reference formatting to all supported class, subclass, race, subrace, and background imports. Preserve existing rules wording, source identifiers, character mechanics, summaries, and full-rules help behavior.
+- When a BeautifulSoup export is generated, preserve headings, paragraph boundaries, list items, table cells, and emphasis where the source exposes them. For a text-only dump, keep one source block or table cell per line and preserve its order.
+- Before accepting a dump, run `node tests/reference-dump.cjs path/to/dump.json` (or pass a plain-text dump). Run `node tests/reference-dump.cjs` and `node tests/provided-feature-rules.cjs` again after integration. Keep general parsing rules in the shared formatter and record ambiguous layouts or missing source content in `docs/reference-formatting.md`.
+- For compendium releases, confirm all present catalog entries render, then inspect dense tables, expanded subclasses, stat blocks, subraces, and backgrounds at desktop and mobile widths.

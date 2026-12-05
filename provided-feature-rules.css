@@ -13,3 +13,151 @@
 .feat-rules-copy .feat-benefit-heading{font-size:15px;line-height:1.5;color:var(--gold);margin:22px 0 7px;font-weight:700}
 .feat-rules-copy .feat-benefit-heading:first-child{margin-top:0}.feat-rules-copy .feat-benefits{padding-left:22px;margin:12px 0}.feat-rules-copy .feat-benefits li{padding-left:4px;margin:0 0 12px;white-space:normal}.feat-rules-copy .feat-benefits li:last-child{margin-bottom:0}
 @media(max-width:600px){.provided-feat-reference[open]>.provided-rules-copy{padding:14px}.provided-rules-copy.feat-rules-copy{font-size:14px}}
+
+.provided-rules-copy.class-rules-copy {
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.65;
+}
+.class-rules-copy > p {
+  margin: .65rem 0;
+  max-width: 76ch;
+}
+.class-rules-copy > :first-child { margin-top: 0; }
+.class-rules-copy > :last-child { margin-bottom: 0; }
+.class-rules-copy .provided-rules-heading {
+  color: var(--gold);
+  margin-top: 1.1rem;
+}
+.provided-rules-table {
+  max-width: 100%;
+  margin: .8rem 0;
+  overflow-x: auto;
+  border: 1px solid var(--stone-hi);
+  border-radius: .5rem;
+}
+.provided-rules-table:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.provided-rules-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.provided-rules-table :is(caption, th, td) {
+  padding: .48rem .7rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.provided-rules-table caption,
+.provided-rules-table thead {
+  background: var(--panel2);
+  color: var(--gold);
+}
+.provided-rules-table caption { font-weight: 700; }
+.provided-rules-table tbody tr { border-top: 1px solid var(--stone-hi); }
+.provided-rules-table tbody tr:nth-child(even) { background: var(--panel2); }
+.provided-rules-table :is(th, td) { min-width: 3.5rem; }
+
+@media (max-width: 600px) {
+  .provided-rules-table :is(caption, th, td) { padding: .4rem .5rem; }
+}
+
+.class-rules-copy .reference-subheading {
+  margin: 1.05rem 0 .35rem;
+  color: var(--gold);
+  font-weight: 700;
+}
+.class-rules-copy .reference-metadata {
+  margin: .25rem 0;
+  color: var(--faded);
+  font-size: .9rem;
+}
+.class-rules-copy .reference-metadata strong { color: var(--gold); }
+.class-rules-copy .reference-level {
+  color: var(--faded);
+  font-size: .875rem;
+  font-style: italic;
+}
+.reference-callout {
+  margin-block: .85rem;
+  padding: .65rem .85rem;
+  border-inline-start: 3px solid var(--gold);
+  border-radius: .3rem;
+  background: var(--panel2);
+}
+.reference-callout p,
+.class-rules-copy .reference-callout p {
+  margin: 0;
+}
+.reference-callout p + p,
+.class-rules-copy .reference-callout p + p {
+  margin-top: .35rem;
+}
+.reference-options { max-width: 76ch; }
+.reference-options > li + li { margin-top: .4rem; }
+
+.reference-stat {
+  --reference-ink: #2b1e18;
+  --reference-wine: #771e2b;
+  --reference-rule: #a55a50;
+  max-width: 49rem;
+  margin: 1.2rem 0;
+  padding: clamp(.65rem, 2.5vw, 1.25rem);
+  color: var(--reference-ink);
+  background: #f3e5c9;
+  border: 1px solid #bf985d;
+  border-block: .28rem solid var(--reference-wine);
+  border-radius: .35rem;
+  line-height: 1.55;
+}
+.reference-stat-name,
+.reference-stat-section {
+  color: var(--reference-wine);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-variant: small-caps;
+  font-weight: 700;
+}
+.reference-stat-name { font-size: clamp(1.35rem, 4vw, 1.85rem); line-height: 1.2; }
+.class-rules-copy .reference-stat-type { margin: .12rem 0 .6rem; }
+.reference-stat-fields,
+.reference-stat-scores {
+  margin: 0;
+  padding: .5rem 0;
+  border-top: 1px solid var(--reference-rule);
+}
+.reference-stat-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 .35rem;
+  margin: .15rem 0;
+}
+.reference-stat-fields dt { color: var(--reference-wine); font-weight: 750; }
+.reference-stat-fields dd { min-width: 0; margin: 0; }
+.reference-stat-scores table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.reference-stat-scores :is(th, td) {
+  padding: .12rem 0;
+  text-align: center;
+  white-space: normal;
+}
+.reference-stat-scores th { color: var(--reference-wine); }
+.reference-stat-body { border-top: 1px solid var(--reference-rule); }
+.reference-stat-body:empty { display: none; }
+.reference-stat-body p { margin: .55rem 0 0; }
+.reference-stat-section {
+  margin-top: .65rem;
+  padding-bottom: .1rem;
+  border-bottom: 1px solid var(--reference-rule);
+  font-size: 1.2rem;
+}
+@media (max-width: 460px) {
+  .reference-stat-scores td span { display: block; font-size: .875rem; }
+}

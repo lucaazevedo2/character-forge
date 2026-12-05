@@ -10,6 +10,10 @@
   const list = rows => '<ul>' + rows.map(row => '<li>' + row + '</li>').join('') + '</ul>';
   const labels = rows => list(rows.filter(([, value]) => value).map(([name, value]) =>
     '<strong>' + esc(name) + '.</strong> ' + esc(value)));
+  const referenceFields = rows => '<dl class="reference-fields">' + rows.filter(([, value]) => value).map(([name, value]) =>
+    '<div><dt>' + esc(name) + '</dt><dd>' + esc(value) + '</dd></div>').join('') + '</dl>';
+  const referenceTraits = rows => '<dl class="reference-traits">' + rows.filter(([, value]) => value).map(([name, value]) =>
+    '<div><dt>' + esc(name) + '</dt><dd>' + providedRulesHTML(value) + '</dd></div>').join('') + '</dl>';
   const source = url => /^https?:\/\//.test(url || '') ? '<p>' + sourceLink(url) + '</p>' : '';
   const contents = links => '<details class="rules-contents" open><summary>Table of Contents</summary>' + list(links) + '</details>';
   const signed = value => typeof value === 'number' ? '+' + value : value;
@@ -22,8 +26,13 @@
     for (const race of RACES) {
       if (!race.catalog || RACE_SOURCE_DENYLIST.has(race.sourceCode)) continue;
       const name = race.family || race.name;
-      if (!families.has(name)) families.set(name, {id: slug(name), name, races: []});
-      families.get(name).races.push(race);
+      const id = slug(name);
+      if (!families.has(id)) families.set(id, {id, name, races: []});
+      families.get(id).races.push(race);
+    }
+    for (const [id, references] of Object.entries(RACE_REFERENCE_PAGES)) {
+      if (!families.has(id)) families.set(id, {id, name: references[0].name, races: []});
+      families.get(id).references = references;
     }
     return sorted([...families.values()]);
   }
@@ -59,6 +68,21 @@
       }).join('')}</tbody></table></div>`;
   }
 
+  function optionCatalog(owner) {
+    const catalogs = Object.entries(PROVIDED_FEATURE_RULES.pages).filter(([key]) =>
+      key.startsWith(owner + ':') && /:(?:infusions|eldritch-invocations|maneuvers|disciplines)$/.test(key) &&
+      key.split(':').length === owner.split(':').length + 1);
+    const more = owner === 'sorcerer' ? `<details class="rules-option-catalog"><summary>Metamagic Options</summary>
+      ${providedRulesTable(['Metamagic', 'Cost', 'Description'], METAMAGIC_OPTIONS.map(option => [option.name, option.cost, option.desc]))}</details>` : '';
+    return more + catalogs.map(([, page]) => {
+      const names = new Map(ForgeReferenceFormat.tokenize(page.text).map(line => [providedRuleName(line), line]));
+      return `<details class="rules-option-catalog"><summary>${esc(page.title)}</summary><div class="rules-option-list">
+        ${Object.entries(page.sections).map(([id, text]) => `<section class="rules-subclass-feature">
+          <h4>${esc(names.get(id) || title(id))}</h4>${providedRulesHTML(text)}</section>`).join('')}
+        </div></details>`;
+    }).join('');
+  }
+
   function classPage(klass) {
     const data = CLASS_DATA.find(row => row.index === klass.id);
     const url = klass.source || 'https://dnd5e.wikidot.com/' + klass.id;
@@ -66,7 +90,22 @@
       .filter((row, index, all) => all.findIndex(feature => feature.name === row.name) === index)
       .sort((a, b) => a.level - b.level)
       .map((row, index) => ({...row, anchor: 'class-feature-' + index}));
+    const sacredOath = klass.id === 'paladin' && features.find(feature => feature.name === 'Sacred Oath');
     const subclasses = subsFor(klass.id).filter(row => !row.custom && !(CUSTOM.subs || []).some(sub => sub.id === row.id));
+    const subclassAnchor = sub => 'subclass-' + slug(subclassKey({klass: klass.id, subId: sub.id}));
+    const subclassNames = new Map();
+    const subclassNameKey = name => slug(name).replace(/^the-/, '');
+    for (const sub of subclasses) {
+      const key = subclassKey({klass: klass.id, subId: sub.id}).split(':').pop();
+      subclassNames.set(subclassNameKey(key), subclassAnchor(sub));
+      subclassNames.set(subclassNameKey(sub.name), subclassAnchor(sub));
+    }
+    const subclassLink = name => {
+      const anchor = subclassNames.get(subclassNameKey(name));
+      return anchor
+        ? '<a data-rules-jump href="' + pagePath('classes', klass.id) + '#' + esc(anchor) + '">' + esc(name) + '</a>'
+        : esc(name);
+    };
     const requirements = data?.multi_classing?.prerequisites?.map(rule => (ABL_NAMES[rule.ability_score.index] || rule.ability_score.name) + ' ' + rule.minimum_score).join(' and ');
     const tools = data?.proficiencies?.filter(row => /tool|supplies|instrument|kit/i.test(row.name)).map(row => row.name).join(', ');
     const equipment = data ? [...data.starting_equipment.map(row => row.quantity + ' × ' + row.equipment.name),
@@ -76,7 +115,7 @@
     return `<p class="rules-intro">${esc(klass.desc || '')}</p>
       <p><strong>Multiclass prerequisite.</strong> ${esc(requirements || (klass.id === 'artificer' ? 'Intelligence 13' : klass.id === 'fighter' ? 'Strength 13 or Dexterity 13' : 'See the class source.'))}</p>
       ${progression(klass, features)}
-      ${contents([jump('class-features', 'Class Features'), jump('hit-points', 'Hit Points'), jump('proficiencies', 'Proficiencies'), jump('equipment', 'Starting Equipment'), jump('subclasses', subclassHeading)])}
+      ${contents([jump('class-features', 'Class Features'), jump('hit-points', 'Hit Points'), jump('proficiencies', 'Proficiencies'), jump('equipment', 'Starting Equipment'), ...(sacredOath ? [jump(sacredOath.anchor, sacredOath.name)] : []), jump('subclasses', subclassHeading)])}
       <section><h2 id="class-features">Class Features</h2>
       <h3 id="hit-points">Hit Points</h3>${labels([
         ['Hit Dice', '1d' + klass.hitDie + ' per ' + klass.name + ' level'],
@@ -90,15 +129,29 @@
         ['Skills', klass.skillCount ? 'Choose ' + klass.skillCount + ' from ' + (klass.skillList || []).map(key => SKILLS.find(skill => skill.id === key)?.name || key).join(', ') : '']
       ])}
       <h3 id="equipment">Starting Equipment</h3>${list(equipment.filter(Boolean).map(esc))}
-      ${features.map(feature => `<section class="rules-feature"><h3 id="${feature.anchor}">${esc(feature.name)} <small>Level ${feature.level}</small></h3>${classRulesContent(feature, url).html}</section>`).join('')}
-      </section>
+      ${features.map(feature => {
+        const oathMilestones = sacredOath && feature.name === 'Sacred Oath feature';
+        const levels = oathMilestones ? 'Levels 7, 15, and 20' : 'Level ' + feature.level;
+        const description = oathMilestones
+          ? '<p>At these levels, you gain a feature from your chosen ' + jump(sacredOath.anchor, 'Sacred Oath') + '.</p>'
+          : classRulesContent(feature, url, subclassLink).html;
+        return `<section class="rules-feature"><h3 id="${feature.anchor}">${esc(feature.name)} <small>${levels}</small></h3>${description}</section>`;
+      }).join('')}
+      ${optionCatalog(klass.id)}</section>
       <section><h2 id="subclasses">${subclassHeading}</h2>
       ${subclasses.map(sub => {
         const context = {klass: klass.id, subId: sub.id};
         const subURL = sub.source || 'https://dnd5e.wikidot.com/' + subclassKey(context);
-        return `<details class="rules-subclass"><summary>${esc(sub.name)}</summary>${paragraphs([sub.desc])}
-          ${subclassAllFeatures(context).map(feature => `<h4>${esc(feature.name)} <small>Level ${feature.level}</small></h4>${subclassRulesContent(feature, subURL).html}`).join('')}
-          ${source(subURL)}</details>`;
+        return `<details class="rules-subclass" id="${esc(subclassAnchor(sub))}"><summary>${esc(sub.name)}</summary>
+          <div class="rules-subclass-body">
+            ${paragraphs([sub.desc])}
+            ${subclassAllFeatures(context).map(feature => `<section class="rules-subclass-feature">
+              <h4>${esc(feature.name)} <small>Level ${feature.level}</small></h4>
+              ${subclassRulesContent(feature, subURL).html}
+            </section>`).join('')}
+            ${optionCatalog(subclassKey(context))}
+            ${source(subURL)}
+          </div></details>`;
       }).join('')}</section>${source(url)}`;
   }
 
@@ -125,7 +178,24 @@
     </figure>`;
   }
 
-  function racePage(family) {
+  function raceSummary(race) {
+    return referenceFields([
+      ['Ability Score Increase', (race.abilityOptions || []).map(catalogAbilityLabel).filter(Boolean).join(' or ')],
+      ['Size', (race.sizeOptions || []).join(' or ') || race.size],
+      ['Speed', Object.entries(race.movement || {walk: race.speed}).map(([type, speed]) =>
+        title(type) + ' ' + (speed === true ? race.speed : speed) + ' ft.').join(', ')],
+      ['Languages', (race.languageOptions || []).map(option => Object.entries(option).map(([key, value]) => {
+        if (!value) return '';
+        if (key === 'anyStandard') return value + ' standard language(s) of your choice';
+        if (key === 'any') return value + ' language(s) of your choice';
+        if (key === 'choose' && value.from) return 'Choose ' + (value.count || 1) + ' from ' + value.from.map(title).join(', ');
+        if (key === 'other') return 'Other language';
+        return title(key);
+      }).filter(Boolean).join(', ')).filter(Boolean).join(' or ')]
+    ]);
+  }
+
+  function raceCatalogSummary(family) {
     const groups = new Map();
     for (const race of family.races) {
       if (!groups.has(race.sourceCode)) groups.set(race.sourceCode, []);
@@ -136,24 +206,40 @@
     const variantAnchor = race => 'race-variant-' + race.id;
     const links = sections.map(([code, races]) => jump(anchor(code), races[0].sourceName) +
       (races.length > 1 ? list(sorted(races).map(race => jump(variantAnchor(race), race.name))) : ''));
-    return `<div class="rules-race-overview">${contents(links)}${raceArt(family)}</div>` + sections.map(([code, races]) => {
+    const html = sections.map(([code, races]) => {
       const first = races[0];
       const shared = races.length > 1 ? first.traits.filter(([name, detail]) =>
         races.every(race => race.traits.some(([key, text]) => key === name && text === detail))) : [];
       return `<section class="rules-race-source"><h2 id="${anchor(code)}">${esc(first.sourceName)}</h2>
-        ${shared.length ? '<h3>Shared Traits</h3>' + labels(shared) : ''}
-        ${races.map(race => `<section class="rules-race-variant"><h3 id="${esc(variantAnchor(race))}">${esc(race.name)}</h3>
-          ${labels([
-            ['Ability Score Increase', (race.abilityOptions || []).map(catalogAbilityLabel).filter(Boolean).join(' or ')],
-            ['Size', (race.sizeOptions || []).join(' or ') || race.size],
-            ['Speed', Object.entries(race.movement || {walk: race.speed}).map(([type, speed]) =>
-              title(type) + ' ' + (speed === true ? race.speed : speed) + ' ft.').join(', ')],
-            ['Languages', (race.languageOptions || []).map(option => Object.entries(option).map(([key, value]) =>
-              key === 'anyStandard' ? value + ' standard language(s) of your choice' :
-              key === 'any' ? value + ' language(s) of your choice' : title(key)).join(', ')).join(' or ')],
-            ...race.traits.filter(([name]) => !shared.some(([key]) => key === name))
-          ])}${source(race.source)}</section>`).join('')}</section>`;
+        ${shared.length ? '<h3>Shared Traits</h3>' + referenceTraits(shared) : ''}
+        <div class="${races.length > 1 ? 'rules-race-variants' : ''}">${races.map(race => {
+          const traits = race.traits.filter(([name, value]) => !shared.some(([key, text]) => key === name && text === value));
+          const ancestryTrait = race.traits.find(([name]) => /^(?:Draconic|Chromatic|Gem|Metallic) Ancestry$/.test(name));
+          const ancestry = ancestryTrait
+            ? providedRulesTable(['Dragon Color', 'Damage Type'], catalogDragonAncestry(race), ancestryTrait[0]) : '';
+          return `<section class="rules-race-variant"><h3 id="${esc(variantAnchor(race))}">${esc(race.name)}</h3>
+            ${raceSummary(race)}${referenceTraits(traits)}${ancestry}${source(race.source)}</section>`;
+        }).join('')}</div></section>`;
     }).join('');
+    return {links, html};
+  }
+
+  function racePage(family) {
+    const summary = raceCatalogSummary(family);
+    const references = family.references || [];
+    const pageTitle = page => page.name === family.name ? 'Lineage Rules' : page.name;
+    const links = references.length ? references.map(page => jump(page.id, pageTitle(page)) +
+      (page.headings.length ? list(page.headings.map(heading =>
+        '<span class="rules-lineage-toc-level-' + heading.level + '">' + jump(heading.id, heading.title) + '</span>')) : '')) : summary.links;
+    if (references.length && summary.html) links.push(jump('race-catalog-summary', 'Builder Catalog Summary'));
+    const overview = `<div class="rules-race-overview">${contents(links)}${raceArt(family)}</div>`;
+    if (!references.length) return overview + summary.html;
+    const rules = references.map(page => `<section class="rules-lineage" aria-labelledby="${esc(page.id)}">
+      <h2 id="${esc(page.id)}">${esc(pageTitle(page))}</h2>
+      ${page.html}${source(page.url)}</section>`).join('');
+    const details = summary.html ? `<details class="rules-subclass" id="race-catalog-summary">
+      <summary>Builder Catalog Summary</summary>${summary.html}</details>` : '';
+    return overview + rules + details;
   }
 
   function classCard(klass) {
@@ -174,12 +260,17 @@
     const featureName = separator < 0 ? 'Background Feature' : background.feature.slice(0, separator);
     const description = separator < 0 ? background.feature : background.feature.slice(separator + 1).trim();
     const languages = languageRule(background, 'background').choices;
-    return `<section><h2>Proficiencies</h2>${labels([
+    const [gold, ...items] = BG_GEAR[background.id] || [];
+    const supplied = PROVIDED_FEATURE_RULES.pages['background:' + background.id];
+    return `<section class="rules-background-summary"><h2>Proficiencies and Equipment</h2>${referenceFields([
       ['Skills', (background.skills || []).map(id => SKILLS.find(skill => skill.id === id)?.name || id).join(', ')],
       ['Tools', (BACKGROUND_TOOL_PROFS[background.id] || []).join(', ')],
       ['Languages', languages ? languages + (languages === 1 ? ' language' : ' languages') + ' of your choice' : '']
-    ])}</section>
-    <section class="rules-feature"><h2>${esc(featureName)}</h2>${paragraphs([description])}</section>
+    ])}
+    ${items.length || gold ? '<h3>Starting Equipment</h3>' + list([...items, ...(gold ? [gold + ' gp'] : [])].map(esc)) : ''}
+    ${paragraphs([background.extra])}</section>
+    <section class="rules-feature rules-background-feature"><h2>${esc(featureName)}</h2>${providedRulesHTML(description)}</section>
+    ${supplied ? providedRulesHTML(supplied.text) : ''}
     ${paragraphs([background.toa ? 'Source: Tomb of Annihilation' : 'Source: Player’s Handbook (2014)'])}`;
   }
 
@@ -205,13 +296,22 @@
           return terms.every(term => words.some(word => word.includes(term)));
         };
         const matches = rows.filter(row => matchesText(row.name) ||
-          row.races?.some(race => matchesText(race.name + ' ' + race.sourceName)));
+          row.races?.some(race => matchesText(race.name + ' ' + race.sourceName)) ||
+          row.references?.some(page => matchesText([row.name, page.name, ...page.headings.map(heading => heading.title)].join(' '))));
         host.querySelector('[data-rules-count]').textContent = matches.length + ' of ' + rows.length + ' ' + name.toLowerCase();
         host.querySelector('[data-rules-results]').innerHTML = matches.length ? (kind === 'classes' ? matches.map(classCard).join('') : list(matches.map(row =>
           `<a data-rules-page href="${pagePath(kind, row.id)}">${esc(row.name)}</a>`))) : '<p>No matching entries.</p>';
       };
       search.addEventListener('input', update);
       update();
+    }
+    const fragment = location.hash.slice(1);
+    if (kind === 'classes' && entry && fragment.startsWith('subclass-')) {
+      const details = document.getElementById(fragment);
+      if (details?.tagName === 'DETAILS' && host.contains(details)) {
+        details.open = true;
+        window.requestAnimationFrame(() => details.scrollIntoView({block: 'start'}));
+      }
     }
     const artButton = host.querySelector('[data-rules-race-art]');
     if (artButton) artButton.onclick = () => openRaceImage(artButton.dataset.rulesRaceArt, entry.name);
@@ -221,9 +321,15 @@
       event.preventDefault();
       if (link.hasAttribute('data-rules-jump')) {
         const target = document.getElementById(link.hash.slice(1));
-        target?.scrollIntoView({block: 'start'});
-        target?.setAttribute('tabindex', '-1');
-        target?.focus({preventScroll: true});
+        if (!target) return;
+        if (target.tagName === 'DETAILS') {
+          target.open = true;
+          target.querySelector('summary')?.focus({preventScroll: true});
+        } else {
+          target.setAttribute('tabindex', '-1');
+          target.focus({preventScroll: true});
+        }
+        target.scrollIntoView({block: 'start'});
         return;
       }
       select(kind, link.pathname.split('/')[2]);
