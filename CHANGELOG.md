@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.3 — Blacksmith favicon (December 6, 2026)
+
+- Added the Character Forge blacksmith silhouette as the browser tab icon.
+
 ## 2.2.2 — DM party fund deposits (December 5, 2026)
 
 - DMs can open Item Explorer from the party fund and queue multiple mundane or magic items with quantities.
