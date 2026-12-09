@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.9 — Deposit catalog controls (December 9, 2026)
+
+- Refined the Party Fund catalog add button and added a separate quantity badge that keeps the plus visible.
+
 ## 2.2.8 — More room to browse deposits (December 9, 2026)
 
 - Moved catalog filters behind one control and gave the catalog more space. Active filters can be cleared from their chips.

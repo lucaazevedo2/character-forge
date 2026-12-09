@@ -15,7 +15,6 @@
 .pf-deposit-dialog .items-page input[type=checkbox]{width:auto;min-height:0}
 .pf-deposit-dialog .item-page-results{max-height:48dvh;overflow:auto;overscroll-behavior:contain}
 .pf-deposit-dialog .item-compact-row{gap:8px}
-.pf-deposit-dialog [data-acquire]{min-width:44px;font-size:20px;padding:4px}
 .pf-deposit-cart{min-width:0;padding:16px;border:1px solid #4e435f;border-radius:14px;background:#222137}
 .pf-deposit-cart [data-queued-items]{max-height:27dvh;overflow:auto;overscroll-behavior:contain}
 .pf-cart-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:10px 0;border-bottom:1px solid #4d4264}
@@ -109,7 +108,6 @@
 .pf-deposit-dialog .pf-item-name {color:var(--pf-text);font-size:15px;line-height:1.35;margin:0 0 5px}
 .pf-item-meta {display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;color:var(--pf-muted);font-size:12px}
 .pf-rarity {display:inline-block;background:color-mix(in srgb,currentColor 15%,transparent);white-space:nowrap}
-.pf-deposit-dialog [data-acquire].pf-added {background:var(--pf-accent);color:#161025;border-color:var(--pf-accent)}
 .pf-deposit-cart {overflow:auto;overscroll-behavior:contain}
 .pf-deposit-cart [data-queued-items] {max-height:none;overflow:visible}
 .pf-deposit-coins input {padding:7px 2px;text-align:center;appearance:textfield}
@@ -135,8 +133,44 @@
  padding:0;
 }
 .party-fund-dialog [data-fund-close] svg {display:block}
-.pf-deposit-dialog [data-acquire] {width:44px;min-height:44px;font-variant-numeric:tabular-nums}
-.pf-deposit-dialog [data-acquire].pf-added {font-size:14px}
+.pf-deposit-dialog .pf-catalog-add {
+ position:relative;
+ isolation:isolate;
+ width:44px;
+ min-width:44px;
+ height:44px;
+ padding:0;
+ border:0;
+ background:transparent;
+ color:#d9cbff;
+}
+.pf-catalog-add::before {
+ content:"";
+ position:absolute;
+ inset:6px;
+ z-index:-1;
+ border:1px solid #716486;
+ border-radius:9px;
+ background:#a78bfa12;
+}
+.pf-deposit-dialog .pf-catalog-add:is(:hover,:focus-visible):not(:disabled) {background:transparent}
+.pf-catalog-add:is(:hover,:focus-visible)::before {background:#a78bfa30;border-color:var(--pf-accent)}
+.pf-deposit-dialog .pf-catalog-add.pf-added {color:#161025}
+.pf-catalog-add.pf-added::before {background:var(--pf-accent);border-color:var(--pf-accent)}
+.pf-add-count {
+ position:absolute;
+ top:0;
+ right:0;
+ border-radius:999px;
+ padding:2px 4px;
+ background:#332854;
+ color:#f1eaff;
+ font-size:10px;
+ font-weight:700;
+ font-variant-numeric:tabular-nums;
+ line-height:1.1;
+ pointer-events:none;
+}
 .pf-deposit-dialog .item-explorer-controls {
  position:relative;
  display:grid;
