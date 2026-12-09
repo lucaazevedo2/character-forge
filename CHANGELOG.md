@@ -1,5 +1,10 @@
 # Character Forge — Changelog
 
+## 2.2.8 — More room to browse deposits (December 9, 2026)
+
+- Moved catalog filters behind one control and gave the catalog more space. Active filters can be cleared from their chips.
+- Pinned the deposit summary and checkout together, made notes optional to open, and centered dialog and quantity controls.
+
 ## 2.2.7 — Party Fund interface polish (December 9, 2026)
 
 - Highlighted the fund total and coin denominations, improved the history layout, and added clearer controls and empty states.

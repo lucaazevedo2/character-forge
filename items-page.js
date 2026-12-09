@@ -17,7 +17,42 @@ function renderItemExplorerPage(el,onPick){
  const s=onPick?{query:'',rarity:'all',setting:'all',source:'all',allowSettings:true,page:0}:itemExplorerState;el.innerHTML=`<section class="items-page"><header><h2>${onPick?'Browse items':'Item Explorer'}</h2>${onPick?'':'<p class="hint">Everyday equipment and magical treasures. Magic items can only be added with confirmation.</p>'}</header><div class="item-explorer-controls"><label>Search items<input type="search" data-explorer-search placeholder="Search all items…"></label><label class="item-settings-toggle"><input type="checkbox" data-allow-settings> Include setting-specific items ${onPick?'':'<span class="hint">DM permission</span>'}</label></div><div class="item-page-toolbar"><p data-item-count role="status"></p><span>Alphabetical · 50 per page</span></div><div class="item-page-results"></div><footer class="item-page-pagination"><button type="button" class="btn ghost" data-prev>Previous</button><span data-page></span><button type="button" class="btn ghost" data-next>Next</button></footer></section>`;
  const root=el.querySelector('.items-page');magicInstallFilters(root,()=>{s.rarity=root.querySelector('[data-item-rarity]').value;s.setting=root.querySelector('[data-item-setting]').value;s.source=root.querySelector('[data-item-source]').value;s.page=0;paint()});
  const search=root.querySelector('[data-explorer-search]'),toggle=root.querySelector('[data-allow-settings]'),setting=root.querySelector('[data-item-setting]');search.value=s.query;toggle.checked=s.allowSettings;for(const key of ['rarity','setting','source'])root.querySelector('[data-item-'+key+']').value=s[key];
- function paint(){setting.disabled=!s.allowSettings;const items=itemExplorerPageItems(allItems(),s),pages=Math.ceil(items.length/ITEM_PAGE_SIZE);s.page=Math.max(0,Math.min(s.page,pages-1));root.querySelector('[data-item-count]').textContent=items.length+' items';const host=root.querySelector('.item-page-results');host.replaceChildren();for(const it of items.slice(s.page*ITEM_PAGE_SIZE,(s.page+1)*ITEM_PAGE_SIZE)){const row=document.createElement('article');row.className='item-compact-row';row.innerHTML=`<div class="item-compact-info">${itemDescriptionDisclosureHTML(it,onPick?depositItemHeading(it):`<h3 class="${magicRarityClass(it)}">${esc(it.name)}</h3>${isMagicItem(it)?magicMetadataHTML(it):`<p class="hint">Mundane · ${esc(it.equipment_category?.name||'Equipment')}${it.damage?' · '+esc(it.damage.damage_dice||''):''}${it.armor_class?' · AC '+it.armor_class.base:''} · ${shopPrice(it)===null?'Unpriced':esc(it.cost.quantity+' '+it.cost.unit)}</p>`}`)}</div><button type="button" class="${onPick?'shop-to-cart':'btn ghost'}" data-acquire ${onPick?`aria-label="Add ${esc(it.name)} to deposit"`:''}>${onPick?'+':isMagicItem(it)?'Add to sheet':'Equipment shop'}</button>`;row.querySelector('[data-acquire]').onclick=()=>{if(onPick){
+ let filterChips;
+ if(onPick){
+  const controls=root.querySelector('.item-explorer-controls');
+  const filters=document.createElement('details');
+  filters.className='pf-catalog-filters';
+  filters.innerHTML='<summary>Filters</summary><div class="pf-filter-panel"></div>';
+  filters.querySelector('div').append(toggle.closest('label'),controls.querySelector('.magic-filters'));
+  controls.append(filters);
+  filterChips=document.createElement('div');
+  filterChips.className='pf-filter-chips';
+  controls.after(filterChips);
+ }
+ function paintFilterChips(){
+  if(!filterChips)return;
+  filterChips.replaceChildren();
+  const addChip=(label,reset)=>{
+   const chip=document.createElement('button');
+   chip.type='button';
+   chip.textContent=label+' ×';
+   chip.setAttribute('aria-label','Clear '+label+' filter');
+   chip.onclick=()=>{
+    reset();
+    s.page=0;
+    paint();
+    (filterChips.querySelector('button')||root.querySelector('.pf-catalog-filters summary')).focus();
+   };
+   filterChips.append(chip);
+  };
+  for(const key of ['rarity','setting','source']){
+   if(s[key]==='all')continue;
+   const select=root.querySelector('[data-item-'+key+']');
+   addChip(select.selectedOptions[0]?.textContent||s[key],()=>{s[key]=select.value='all'});
+  }
+  if(!s.allowSettings)addChip('General items only',()=>{s.allowSettings=toggle.checked=true});
+ }
+ function paint(){setting.disabled=!s.allowSettings;paintFilterChips();const items=itemExplorerPageItems(allItems(),s),pages=Math.ceil(items.length/ITEM_PAGE_SIZE);s.page=Math.max(0,Math.min(s.page,pages-1));root.querySelector('[data-item-count]').textContent=items.length+' items';const host=root.querySelector('.item-page-results');host.replaceChildren();for(const it of items.slice(s.page*ITEM_PAGE_SIZE,(s.page+1)*ITEM_PAGE_SIZE)){const row=document.createElement('article');row.className='item-compact-row';row.innerHTML=`<div class="item-compact-info">${itemDescriptionDisclosureHTML(it,onPick?depositItemHeading(it):`<h3 class="${magicRarityClass(it)}">${esc(it.name)}</h3>${isMagicItem(it)?magicMetadataHTML(it):`<p class="hint">Mundane · ${esc(it.equipment_category?.name||'Equipment')}${it.damage?' · '+esc(it.damage.damage_dice||''):''}${it.armor_class?' · AC '+it.armor_class.base:''} · ${shopPrice(it)===null?'Unpriced':esc(it.cost.quantity+' '+it.cost.unit)}</p>`}`)}</div><button type="button" class="${onPick?'shop-to-cart':'btn ghost'}" data-acquire ${onPick?`aria-label="Add ${esc(it.name)} to deposit"`:''}>${onPick?'+':isMagicItem(it)?'Add to sheet':'Equipment shop'}</button>`;row.querySelector('[data-acquire]').onclick=()=>{if(onPick){
  const button=row.querySelector('[data-acquire]');
  onPick(it,count=>{
   clearTimeout(button.feedbackTimer);
@@ -27,6 +62,6 @@ function renderItemExplorerPage(el,onPick){
  });
  return;
  }if(isMagicItem(it))magicConfirmAdd(null,it,()=>{root.querySelector('[data-item-count]').textContent=it.name+' added to sheet.'});else itemExplorerOpenShop(root)};host.append(row)}if(!items.length)host.innerHTML='<p class="hint">No matching items. Try changing your filters.</p>';root.querySelector('[data-page]').textContent=pages?'Page '+(s.page+1)+' of '+pages:'No results';root.querySelector('[data-prev]').disabled=s.page===0;root.querySelector('[data-next]').disabled=(s.page+1)>=pages;}
- search.oninput=()=>{s.query=search.value;s.page=0;paint()};toggle.onchange=()=>{s.allowSettings=toggle.checked;if(!s.allowSettings){s.setting='all';setting.value='all'}s.page=0;paint()};for(const [selector,delta] of [['[data-prev]',-1],['[data-next]',1]])root.querySelector(selector).onclick=()=>{s.page+=delta;paint();root.scrollIntoView({block:'start',behavior:'instant'})};paint();
+ search.oninput=()=>{s.query=search.value;s.page=0;paint()};toggle.onchange=()=>{s.allowSettings=toggle.checked;if(!s.allowSettings){s.setting='all';setting.value='all'}s.page=0;paint()};for(const [selector,delta] of [['[data-prev]',-1],['[data-next]',1]])root.querySelector(selector).onclick=()=>{s.page+=delta;paint();if(onPick)root.querySelector('.item-page-results').scrollTop=0;else root.scrollIntoView({block:'start',behavior:'instant'})};paint();
 }
 function itemExplorerOpenShop(root){if(!chars.length){root.querySelector('[data-item-count]').textContent='Create a character first to use the equipment shop.';return}const box=document.createElement('dialog');box.className='settings-dialog magic-confirm';box.innerHTML=`<div class="settings-body"><h2>Choose a character</h2><label>Character<select>${chars.map((c,i)=>`<option value="${i}">${esc(c.name||'Unnamed character')}</option>`).join('')}</select></label></div><div class="settings-footer"><button class="btn ghost" data-cancel>Cancel</button><button class="btn primary" data-open>Open shop</button></div>`;box.querySelector('[data-cancel]').onclick=()=>box.remove();box.querySelector('[data-open]').onclick=()=>{const c=chars[Number(box.querySelector('select').value)];box.remove();draft=c;activeId=c.id;view='sheet';render();openItemShop(c)};document.body.append(box);box.showModal()}

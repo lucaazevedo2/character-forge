@@ -22,7 +22,7 @@ function historyEntry(t){
 const textTotal=w=>ForgeCoinMath.total(w)/100+' gp';
 const err=e=>/Could not find.*forge_party_fund|does not exist|schema cache/i.test(e.message)?'The party fund backend is not available yet. Please try again later.':e.message||'The party fund could not update.';
 const coinsHTML=(prefix)=>Object.keys(ForgeCoinMath.rates).map(k=>`<button type="button" data-${prefix}-coin="${k}" aria-pressed="${k==='gp'}">${k.toUpperCase()}</button>`).join('');
-function makeDialog(title,cls=''){const d=document.createElement('dialog');d.className='party-fund-dialog '+cls;d.setAttribute('aria-label',title);d.innerHTML=`<header><h2>${E(title)}</h2><button type="button" data-fund-close aria-label="Close ${E(title)}">×</button></header><main></main>`;d.querySelector('[data-fund-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(busy||e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});document.body.append(d);d.showModal();return d;}
+function makeDialog(title,cls=''){const d=document.createElement('dialog');d.className='party-fund-dialog '+cls;d.setAttribute('aria-label',title);d.innerHTML=`<header><h2>${E(title)}</h2><button type="button" data-fund-close aria-label="Close ${E(title)}"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header><main></main>`;d.querySelector('[data-fund-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(busy||e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});document.body.append(d);d.showModal();return d;}
 async function rpc(name,args){const {client,user}=connection();if(!client||!user)throw Error('Sign in to use the party fund.');const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data;}
 function chosenParty(c=character()){const ctx=context(),ref=c&&window.ForgeCloud.characterRef(c.id);return ctx.parties.find(p=>p.id===ctx.id&&(p.is_dm||p.character_id===ref?.id))||ctx.parties.find(p=>p.character_id===ref?.id)||ctx.parties.find(p=>p.id===ctx.id)||ctx.parties[0];}
 function actor(partyId){const c=character(),ref=c&&window.ForgeCloud.characterRef(c.id),p=context().parties.find(p=>p.id===partyId);return p&&c&&ref&&p.character_id===ref.id?c:null;}
@@ -41,7 +41,7 @@ addButton.onclick=()=>{
  const partyId=party.id;
  const box=makeDialog('Add to Party Fund','pf-deposit-dialog');
  depositDialog=box;
- box.querySelector('main').innerHTML=`<div class="pf-deposit-layout"><div data-deposit-catalog></div><form data-dm-deposit-form class="pf-deposit-cart"><h3>Deposit cart</h3><p class="pf-caption" data-cart-count></p><div data-queued-items></div><fieldset class="pf-deposit-coins"><legend>Coins to add</legend><div>${Object.keys(ForgeCoinMath.rates).map(k=>`<label data-metal="${k}">${k.toUpperCase()}<input type="number" inputmode="numeric" min="0" max="9007199254740" step="1" placeholder="0" data-dm-coin="${k}"></label>`).join('')}</div></fieldset><label>Note (optional)<input maxlength="300" data-dm-note></label><button type="submit" class="pf-primary" data-dm-submit aria-describedby="pf-deposit-help" disabled>Add to fund</button><p class="pf-caption pf-deposit-help" id="pf-deposit-help"></p><p role="alert" data-dm-error></p><p role="status" data-dm-status></p></form></div>`;
+ box.querySelector('main').innerHTML=`<div class="pf-deposit-layout"><div data-deposit-catalog></div><form data-dm-deposit-form class="pf-deposit-cart"><h3>Deposit cart</h3><div data-queued-items></div><div class="pf-deposit-checkout"><fieldset class="pf-deposit-coins"><legend>Coins to add</legend><div>${Object.keys(ForgeCoinMath.rates).map(k=>`<label data-metal="${k}">${k.toUpperCase()}<input type="number" inputmode="numeric" min="0" max="9007199254740" step="1" placeholder="0" data-dm-coin="${k}"></label>`).join('')}</div></fieldset><details class="pf-deposit-note"><summary>Add note</summary><input maxlength="300" data-dm-note aria-label="Deposit note"></details><p class="pf-deposit-summary" data-cart-count role="status"></p><button type="submit" class="pf-primary" data-dm-submit aria-describedby="pf-deposit-help" disabled>Add to fund</button><p class="pf-caption pf-deposit-help" id="pf-deposit-help"></p><p role="alert" data-dm-error></p><p role="status" data-dm-status></p></div></form></div>`;
  const form=box.querySelector('form'),submit=form.querySelector('[data-dm-submit]');
  const failure=form.querySelector('[data-dm-error]'),status=form.querySelector('[data-dm-status]');
  const pending=new Map(),coinFields=[...form.querySelectorAll('[data-dm-coin]')];
@@ -50,17 +50,21 @@ addButton.onclick=()=>{
   const hasDeposit=pending.size||coinFields.some(input=>Number(input.value)>0);
   const valid=form.checkValidity();
   submit.disabled=!validParty()||!valid||!hasDeposit;
+  paintCount();
   form.querySelector('.pf-deposit-help').textContent=!valid?'Check the highlighted amounts.':hasDeposit?'':'Enter coins or add items to continue.';
  }
  function paintCount(){
   const count=[...pending.values()].reduce((total,entry)=>total+entry.quantity,0);
-  form.querySelector('[data-cart-count]').textContent=count?count+' item'+(count===1?'':'s'):'0 items';
+  const parts=count?[count+' item'+(count===1?'':'s')]:[];
+  for(const field of coinFields){
+   if(field.checkValidity()&&Number(field.value)>0)parts.push(Number(field.value)+' '+field.dataset.dmCoin);
+  }
+  form.querySelector('[data-cart-count]').textContent=parts.join(' · ');
  }
  function paintCart(){
   const list=form.querySelector('[data-queued-items]');
   list.replaceChildren();
-  if(!pending.size)list.innerHTML='<div class="pf-empty"><strong>No items yet</strong><p>Items you pick will appear here.</p></div>';
-  paintCount();
+  if(!pending.size)list.innerHTML='<p class="pf-cart-empty">No items yet. Use + to add one.</p>';
   for(const [key,entry] of pending){
    const row=document.createElement('div');
    row.className='pf-cart-line';
@@ -68,6 +72,7 @@ addButton.onclick=()=>{
    const input=row.querySelector('input');
    const plus=row.querySelector('[data-plus]');
    function changeQuantity(delta){
+    status.textContent='';
     if(!input.checkValidity())return;
     const quantity=Number(input.value)+delta;
     if(!quantity){pending.delete(key);paintCart();return;}
@@ -85,12 +90,12 @@ addButton.onclick=()=>{
    plus.disabled=entry.quantity>=10000;
    row.querySelector('[data-minus]').onclick=()=>{changeQuantity(-1);updateSubmit()};
    plus.onclick=()=>{changeQuantity(1);updateSubmit()};
-   row.querySelector('[data-remove]').onclick=()=>{pending.delete(key);paintCart()};
+   row.querySelector('[data-remove]').onclick=()=>{status.textContent='';pending.delete(key);paintCart()};
    list.append(row);
   }
   updateSubmit();
  }
- form.oninput=()=>{failure.textContent='';updateSubmit()};
+ form.oninput=()=>{failure.textContent=status.textContent='';updateSubmit()};
  renderItemExplorerPage(box.querySelector('[data-deposit-catalog]'),(catalog,feedback)=>{
   if(!validParty())return;
   const queue=(item,base,variant)=>{
@@ -103,7 +108,7 @@ addButton.onclick=()=>{
    if(invalidQuantity){invalidQuantity.reportValidity();return;}
    pending.set(key,{catalog,item:entry?.item||item,quantity:(entry?.quantity||0)+1});
    paintCart();
-   status.textContent=item.name+' added to the deposit cart.';
+   status.textContent='';
    feedback?.([...pending.values()].filter(line=>line.catalog===catalog).reduce((total,line)=>total+line.quantity,0));
   };
   if(!isMagicItem(catalog)){queue(equipmentItem(catalog.name,catalog));return;}

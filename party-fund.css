@@ -124,3 +124,85 @@
 }
 .pf-deposit-dialog .rarity-mundane {color:var(--pf-muted)}
 .pf-deposit-dialog .pf-rarity.rarity-artifact {color:#62e9e2;-webkit-text-fill-color:currentColor}
+
+.party-fund-dialog [data-fund-close],
+.pf-deposit-dialog [data-acquire],
+.pf-cart-line .shop-quantity button {
+ display:grid;
+ place-items:center;
+ flex:none;
+ line-height:1;
+ padding:0;
+}
+.party-fund-dialog [data-fund-close] svg {display:block}
+.pf-deposit-dialog [data-acquire] {width:44px;min-height:44px;font-variant-numeric:tabular-nums}
+.pf-deposit-dialog [data-acquire].pf-added {font-size:14px}
+.pf-deposit-dialog .item-explorer-controls {
+ position:relative;
+ display:grid;
+ grid-template-columns:minmax(0,1fr) auto;
+ align-items:end;
+ gap:8px;
+}
+.pf-deposit-dialog .item-explorer-controls>label {margin:0}
+.pf-catalog-filters summary,.pf-deposit-note summary {
+ display:flex;
+ align-items:center;
+ gap:8px;
+ cursor:pointer;
+ list-style:none;
+}
+.pf-catalog-filters summary::-webkit-details-marker,.pf-deposit-note summary::-webkit-details-marker {display:none}
+.pf-catalog-filters summary::after,.pf-deposit-note summary::before {
+ content:"";
+ width:6px;
+ height:6px;
+ border:solid currentColor;
+ border-width:0 2px 2px 0;
+ transform:rotate(45deg);
+}
+.pf-catalog-filters[open] summary::after,.pf-deposit-note[open] summary::before {transform:rotate(225deg)}
+.pf-catalog-filters summary {padding:0 12px;border:1px solid var(--pf-border);border-radius:9px;background:#292b40;font-size:14px}
+.pf-filter-panel {
+ position:absolute;
+ z-index:2;
+ top:calc(100% + 6px);
+ right:0;
+ width:min(100%,350px);
+ box-sizing:border-box;
+ padding:12px;
+ background:var(--pf-card);
+ border:1px solid var(--pf-border);
+ border-radius:12px;
+ box-shadow:0 12px 30px #0008;
+}
+.pf-filter-panel .item-settings-toggle {display:flex;align-items:center;gap:8px;margin:0 0 7px}
+.pf-filter-chips {display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.pf-filter-chips:empty {display:none}
+.pf-filter-chips button {min-height:32px;padding:4px 8px;font-size:12px;border-color:var(--pf-border);border-radius:999px}
+.pf-deposit-dialog .item-page-toolbar {padding:9px 0}
+.pf-deposit-dialog .item-page-toolbar p {margin:0}
+.pf-deposit-dialog .item-compact-row {padding:6px 4px 6px 8px}
+.pf-deposit-dialog .item-page-pagination {padding-top:8px;margin-top:8px}
+.pf-deposit-cart {display:flex;flex-direction:column;min-height:0}
+.pf-deposit-cart [data-queued-items] {min-height:0;overflow:auto;overscroll-behavior:contain}
+.pf-cart-empty {font-size:13px;color:var(--pf-muted);margin:4px 0 12px}
+.pf-cart-line .shop-quantity {max-width:100%}
+.pf-cart-line .shop-quantity button {width:32px;min-width:32px;height:36px;min-height:36px}
+.pf-cart-line .shop-quantity input {width:58px;text-align:center;appearance:textfield}
+.pf-cart-line input::-webkit-inner-spin-button,.pf-cart-line input::-webkit-outer-spin-button {-webkit-appearance:none;margin:0}
+.pf-deposit-checkout {flex:none;margin-top:auto;padding-top:12px;border-top:1px solid var(--pf-border)}
+.pf-deposit-checkout .pf-deposit-coins {margin-top:0}
+.pf-deposit-note summary {min-height:36px;color:var(--pf-muted);font-size:13px}
+.pf-deposit-note input {margin-bottom:8px}
+.pf-deposit-summary {margin:6px 0 2px;color:var(--pf-text);font-size:14px;font-weight:650;text-align:center}
+.pf-deposit-summary:empty {display:none}
+@media(min-width:721px) and (min-height:621px) {
+ .pf-deposit-dialog[open],.pf-deposit-dialog>main,.pf-deposit-layout [data-deposit-catalog],.pf-deposit-dialog .items-page {display:flex}
+ .pf-deposit-dialog {height:min(820px,90dvh);overflow:hidden}
+ .pf-deposit-layout {grid-template-columns:minmax(0,3fr) minmax(270px,2fr)}
+ .pf-deposit-dialog .item-page-results {overflow:auto}
+}
+@media(max-width:720px),(max-height:620px) {
+ .pf-deposit-cart [data-queued-items] {overflow:visible}
+}
