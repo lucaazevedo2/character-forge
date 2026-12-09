@@ -13,10 +13,21 @@ function depositItemHeading(it){
  const metadata=[it.itemType||it.equipment_category?.name||'Equipment',magic&&it.attunement?'Attunement':'',it.sourceBook].filter(Boolean);
  return `<h3 class="pf-item-name">${esc(it.name)}</h3><div class="pf-item-meta"><span class="pf-rarity ${magicRarityClass(it)}">${esc(magic?magicRarity(it):'Mundane')}</span><span>${esc(metadata.join(' · '))}</span></div>`;
 }
-function renderItemExplorerPage(el,onPick){
- const s=onPick?{query:'',rarity:'all',setting:'all',source:'all',allowSettings:true,page:0}:itemExplorerState;el.innerHTML=`<section class="items-page"><header><h2>${onPick?'Browse items':'Item Explorer'}</h2>${onPick?'':'<p class="hint">Everyday equipment and magical treasures. Magic items can only be added with confirmation.</p>'}</header><div class="item-explorer-controls"><label>Search items<input type="search" data-explorer-search placeholder="Search all items…"></label><label class="item-settings-toggle"><input type="checkbox" data-allow-settings> Include setting-specific items ${onPick?'':'<span class="hint">DM permission</span>'}</label></div><div class="item-page-toolbar"><p data-item-count role="status"></p><span>Alphabetical · 50 per page</span></div><div class="item-page-results"></div><footer class="item-page-pagination"><button type="button" class="btn ghost" data-prev>Previous</button><span data-page></span><button type="button" class="btn ghost" data-next>Next</button></footer></section>`;
+function renderItemExplorerPage(el,onPick,onCustom){
+ const s=onPick?{query:'',rarity:'all',setting:'all',source:'all',allowSettings:true,page:0}:itemExplorerState;el.innerHTML=`<section class="items-page"><header><h2>${onPick?'Browse items':'Item Explorer'}</h2>${onPick?'':'<p class="hint">Everyday equipment and magical treasures. Magic items can only be added with confirmation.</p>'}</header><div class="item-explorer-controls"><label>Search items<input type="search" data-explorer-search placeholder="Search all items…"></label><label class="item-settings-toggle"><input type="checkbox" data-allow-settings> Include setting-specific items ${onPick?'':'<span class="hint">DM permission</span>'}</label></div><div class="item-page-toolbar"><p data-item-count role="status"></p>${onCustom?'<button type="button" data-deposit-custom>Custom item</button>':'<span>Alphabetical · 50 per page</span>'}</div><div class="item-page-results"></div><footer class="item-page-pagination"><button type="button" class="btn ghost" data-prev>Previous</button><span data-page></span><button type="button" class="btn ghost" data-next>Next</button></footer></section>`;
  const root=el.querySelector('.items-page');magicInstallFilters(root,()=>{s.rarity=root.querySelector('[data-item-rarity]').value;s.setting=root.querySelector('[data-item-setting]').value;s.source=root.querySelector('[data-item-source]').value;s.page=0;paint()});
  const search=root.querySelector('[data-explorer-search]'),toggle=root.querySelector('[data-allow-settings]'),setting=root.querySelector('[data-item-setting]');search.value=s.query;toggle.checked=s.allowSettings;for(const key of ['rarity','setting','source'])root.querySelector('[data-item-'+key+']').value=s[key];
+ root.querySelector('[data-deposit-custom]')?.addEventListener('click',()=>onCustom(s.query.trim(),true));
+ function emptyResults(host){
+  const name=s.query.trim();
+  if(!onCustom||!name){
+   host.innerHTML='<p class="hint">No matching items. Try changing your filters.</p>';
+   return;
+  }
+  host.innerHTML=`<div class="pf-custom-empty"><strong>No matches for ${esc(name)}</strong><div><button type="button" class="pf-primary" data-plain>Add plain item</button><button type="button" data-build>Customize item</button></div></div>`;
+  host.querySelector('[data-plain]').onclick=()=>onCustom(name,false);
+  host.querySelector('[data-build]').onclick=()=>onCustom(name,true);
+ }
  let filterChips;
  if(onPick){
   const controls=root.querySelector('.item-explorer-controls');
@@ -63,7 +74,7 @@ function renderItemExplorerPage(el,onPick){
   button.feedbackTimer=setTimeout(()=>{badge.hidden=true;button.classList.remove('pf-added');},850);
  });
  return;
- }if(isMagicItem(it))magicConfirmAdd(null,it,()=>{root.querySelector('[data-item-count]').textContent=it.name+' added to sheet.'});else itemExplorerOpenShop(root)};host.append(row)}if(!items.length)host.innerHTML='<p class="hint">No matching items. Try changing your filters.</p>';root.querySelector('[data-page]').textContent=pages?'Page '+(s.page+1)+' of '+pages:'No results';root.querySelector('[data-prev]').disabled=s.page===0;root.querySelector('[data-next]').disabled=(s.page+1)>=pages;}
+ }if(isMagicItem(it))magicConfirmAdd(null,it,()=>{root.querySelector('[data-item-count]').textContent=it.name+' added to sheet.'});else itemExplorerOpenShop(root)};host.append(row)}if(!items.length)emptyResults(host);root.querySelector('[data-page]').textContent=pages?'Page '+(s.page+1)+' of '+pages:'No results';root.querySelector('[data-prev]').disabled=s.page===0;root.querySelector('[data-next]').disabled=(s.page+1)>=pages;}
  search.oninput=()=>{s.query=search.value;s.page=0;paint()};toggle.onchange=()=>{s.allowSettings=toggle.checked;if(!s.allowSettings){s.setting='all';setting.value='all'}s.page=0;paint()};for(const [selector,delta] of [['[data-prev]',-1],['[data-next]',1]])root.querySelector(selector).onclick=()=>{s.page+=delta;paint();if(onPick)root.querySelector('.item-page-results').scrollTop=0;else root.scrollIntoView({block:'start',behavior:'instant'})};paint();
 }
 function itemExplorerOpenShop(root){if(!chars.length){root.querySelector('[data-item-count]').textContent='Create a character first to use the equipment shop.';return}const box=document.createElement('dialog');box.className='settings-dialog magic-confirm';box.innerHTML=`<div class="settings-body"><h2>Choose a character</h2><label>Character<select>${chars.map((c,i)=>`<option value="${i}">${esc(c.name||'Unnamed character')}</option>`).join('')}</select></label></div><div class="settings-footer"><button class="btn ghost" data-cancel>Cancel</button><button class="btn primary" data-open>Open shop</button></div>`;box.querySelector('[data-cancel]').onclick=()=>box.remove();box.querySelector('[data-open]').onclick=()=>{const c=chars[Number(box.querySelector('select').value)];box.remove();draft=c;activeId=c.id;view='sheet';render();openItemShop(c)};document.body.append(box);box.showModal()}

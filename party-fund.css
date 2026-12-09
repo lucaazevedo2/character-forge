@@ -240,3 +240,28 @@
 @media(max-width:720px),(max-height:620px) {
  .pf-deposit-cart [data-queued-items] {overflow:visible}
 }
+
+.pf-deposit-dialog .item-page-toolbar {align-items:center}
+.pf-deposit-dialog [data-deposit-custom] {min-height:34px;padding:4px 10px;background:transparent;border-color:var(--pf-border);color:#d9cbff}
+.pf-custom-empty {align-self:start;padding:20px 14px;border:1px dashed #535975;border-radius:12px;text-align:center;overflow-wrap:anywhere}
+.pf-custom-empty>strong {display:block;margin-bottom:12px}
+.pf-custom-empty>div {display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.pf-custom-cart-label {display:block;margin-top:3px;color:var(--pf-muted);font-size:12px}
+.pf-item-builder {width:min(700px,calc(100vw - 28px))}
+.pf-item-builder .pf-builder-form {display:grid;gap:14px}
+.pf-builder-form fieldset {min-width:0;margin:0;padding:10px 14px 14px;border:1px solid var(--pf-border);border-radius:12px;background:#1d203080}
+.pf-builder-form fieldset[hidden] {display:none}
+.pf-builder-form legend {padding:0 5px;color:#d9cbff;font-size:14px;font-weight:700}
+.pf-builder-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.pf-builder-wide {grid-column:1/-1;min-width:0}
+.pf-builder-form .eq-toggle {display:flex;align-items:center;gap:8px}
+.pf-builder-form input[type=checkbox] {width:18px;min-height:18px;margin:0;accent-color:var(--pf-accent)}
+.pf-builder-form textarea {box-sizing:border-box;width:100%;padding:9px 11px;border:1px solid var(--pf-border);border-radius:9px;background:var(--pf-card);color:var(--pf-text);font:inherit;resize:vertical}
+.pf-builder-mod {display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(58px,.55fr) auto;align-items:center;gap:8px}
+.pf-builder-mod button {display:grid;place-items:center;width:44px;padding:0;align-self:end;margin-bottom:10px;line-height:1}
+.pf-builder-form footer {position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:12px;padding:10px;background:#14161f;border-top:1px solid var(--pf-border)}
+.pf-builder-form footer button {flex:none}
+@media(max-width:480px){
+ .pf-builder-mod {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .pf-builder-form footer {flex-wrap:wrap}
+}

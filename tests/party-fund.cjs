@@ -50,6 +50,18 @@ await act('dm_deposit',{coins:{ep:2,pp:1},items:[]},D,null);
 state=await dmState();
 A.equal(state.stash.length,3);
 A.deepEqual(state.coins,{cp:1,sp:20,ep:2,gp:101,pp:1});
+const yklwa={name:'Yklwa',type:'weapon',weaponCategory:'Simple',weight:2,quantity:1,cost:{quantity:1,unit:'gp'},properties:'Thrown',range:{normal:10,long:30},attack:{enabled:true,kind:'melee',ability:'str',damageDice:'1d8',damageType:'Piercing',range:'10/30 ft.'}};
+const charm={name:'Storm Ward',type:'gear',weight:0,quantity:1,rarity:'Rare',magic:true,requiresAttunement:true,resource:{enabled:true,current:3,max:3,recharge:'dawn'},modifiers:[{target:'ac',operation:'add',value:1},{target:'saveAll',operation:'add',value:2}],notes:'Crackles when danger approaches.'};
+await act('dm_deposit',{coins:{},items:[yklwa,charm]},D,null);
+state=await dmState();
+for(const expected of [yklwa,charm]){
+ const stash=state.stash.find(row=>row.item.name===expected.name);
+ const taken=await act('item_take',{stash_id:stash.id,quantity:1},U,CHAR);
+ const actual=taken.character.data.character.equipmentItems.find(row=>row.name===expected.name);
+ for(const [key,value] of Object.entries(expected))A.deepEqual(actual[key],value);
+ A.equal(actual.equipped,false);
+ A.equal(actual.attuned,false);
+}
 await as(X);await db.exec('set role authenticated');for(const table of ['party_fund','party_stash_items','party_transactions'])A.equal((await db.query('select * from '+table)).rows.length,0);await A.rejects(()=>db.query("update party_fund set coins='{}'"),/permission denied/);await db.exec('reset role');
 await as(V);await db.exec('set role authenticated');A.equal((await db.query('select * from party_fund')).rows.length,1);await A.rejects(()=>db.query('delete from party_transactions'),/permission denied/);await db.exec('reset role');
 await as('');await A.rejects(()=>db.query('select forge_party_fund_state($1)',[P]),/access denied/);

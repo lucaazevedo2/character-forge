@@ -23,6 +23,111 @@ const textTotal=w=>ForgeCoinMath.total(w)/100+' gp';
 const err=e=>/Could not find.*forge_party_fund|does not exist|schema cache/i.test(e.message)?'The party fund backend is not available yet. Please try again later.':e.message||'The party fund could not update.';
 const coinsHTML=(prefix)=>Object.keys(ForgeCoinMath.rates).map(k=>`<button type="button" data-${prefix}-coin="${k}" aria-pressed="${k==='gp'}">${k.toUpperCase()}</button>`).join('');
 function makeDialog(title,cls=''){const d=document.createElement('dialog');d.className='party-fund-dialog '+cls;d.setAttribute('aria-label',title);d.innerHTML=`<header><h2>${E(title)}</h2><button type="button" data-fund-close aria-label="Close ${E(title)}"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header><main></main>`;d.querySelector('[data-fund-close]').onclick=()=>{if(!busy)d.close()};d.addEventListener('cancel',e=>{if(busy)e.preventDefault()});d.addEventListener('close',()=>d.remove());d.addEventListener('click',e=>{if(busy||e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});document.body.append(d);d.showModal();return d;}
+function customItemBuilder(name,onQueue){
+ const box=makeDialog('Build a custom item','pf-item-builder');
+ const field=(label,key,value,type='text',attributes='')=>equipmentField(label,key,value,type,attributes);
+ const select=(label,key,options,value)=>`<label>${E(label)}<select data-eq-field="${key}">${equipmentOptions(options,value)}</select></label>`;
+ const check=equipmentToggle;
+ const damageTypes=['Acid','Bludgeoning','Cold','Fire','Force','Lightning','Necrotic','Piercing','Poison','Psychic','Radiant','Slashing','Thunder'].map(type=>[type,type]);
+ const empty=equipmentItem(name.slice(0,120));
+ box.querySelector('main').innerHTML=`<form class="pf-builder-form">
+ <fieldset><legend>Item details</legend><div class="pf-builder-grid">
+ <div class="pf-builder-wide">${field('Name','name',empty.name,'text','maxlength="120" required')}</div>
+ ${select('Item type','type',[['gear','Gear'],['weapon','Weapon'],['armor','Armor'],['shield','Shield']],'gear')}
+ ${field('Weight (lb)','weight','','number','min="0" max="100000" step="any" placeholder="0"')}
+ ${field('Value','cost.quantity','','number','min="0" max="1000000000" step="any"')}
+ ${select('Coin type','cost.unit',Object.keys(ForgeCoinMath.rates).map(k=>[k,k.toUpperCase()]),'gp')}
+ <div class="pf-builder-wide">${field('Properties','properties','','text','maxlength="300" placeholder="Thrown, Finesse, or other traits"')}</div>
+ </div></fieldset>
+ <fieldset data-item-type="weapon" hidden disabled><legend>Weapon stats</legend><div class="pf-builder-grid">
+ ${select('Proficiency group','weaponCategory',[['Simple','Simple'],['Martial','Martial']],'Simple')}
+ ${select('Weapon kind','attack.kind',[['melee','Melee'],['ranged','Ranged']],'melee')}
+ ${select('Attack ability','attack.ability',[['str','Strength'],['dex','Dexterity'],['finesse','Finesse']],'str')}
+ ${field('Damage dice','attack.damageDice','1d6','text','maxlength="120" required')}
+ ${select('Damage type','attack.damageType',damageTypes,'Bludgeoning')}
+ ${field('Normal range (ft.)','range.normal','','number','min="1" max="100000" step="1"')}
+ ${field('Long range (ft.)','range.long','','number','min="1" max="100000" step="1"')}
+ ${field('Attack and damage bonus','attack.magicBonus',0,'number','min="-99" max="99" step="1"')}
+ ${field('Extra damage dice','attack.extraDamage','','text','maxlength="120" placeholder="1d6"')}
+ ${select('Extra damage type','attack.extraDamageType',[['','Select a type'],...damageTypes],'')}
+ ${check('Add proficiency bonus','attack.proficient',true)}
+ ${check('Use versatile damage (two hands)','attack.versatile',false)}
+ </div></fieldset>
+ <fieldset data-item-type="armor" hidden disabled><legend>Armor stats</legend><div class="pf-builder-grid">
+ ${field('Base AC','armor.baseAC',10,'number','min="0" max="99" required')}
+ ${select('Armor category','armor.category',[['light','Light'],['medium','Medium'],['heavy','Heavy']],'light')}
+ ${field('Dexterity cap','armor.dexCap',2,'number','min="0" max="99" required')}
+ ${field('Strength requirement','armor.strength',0,'number','min="0" max="99" required')}
+ ${check('Stealth disadvantage','armor.stealthDisadvantage',false)}
+ </div></fieldset>
+ <fieldset data-item-type="shield" hidden disabled><legend>Shield stats</legend>
+ ${field('AC bonus','shieldBonus',2,'number','min="0" max="99" required')}</fieldset>
+ <fieldset><legend>Magic properties</legend>
+ ${select('Rarity','rarity',[['','Mundane'],...['Common','Uncommon','Rare','Very Rare','Legendary','Artifact'].map(r=>[r,r])],'')}
+ ${check('Requires attunement','requiresAttunement',false)}
+ <div class="pf-builder-modifiers" data-builder-modifiers></div>
+ <button type="button" data-builder-mod>＋ Add stat modifier</button>
+ ${check('Track charges','resource.enabled',false)}
+ <fieldset data-builder-charges hidden disabled><legend>Charges</legend><div class="pf-builder-grid">
+ ${field('Maximum charges','resource.max',3,'number','min="1" max="10000" required')}
+ ${select('Recharge','resource.recharge',[['manual','Manual'],['short','Short rest'],['long','Long rest'],['dawn','Dawn']],'manual')}
+ </div></fieldset>
+ </fieldset>
+ <label>Description or special effects<textarea rows="3" maxlength="4000" data-eq-field="notes"></textarea></label>
+ <footer><p role="alert"></p><button type="submit" class="pf-primary">Add to deposit</button></footer></form>`;
+ const form=box.querySelector('form');
+ const input=key=>form.querySelector(`[data-eq-field="${key}"]`);
+ const error=form.querySelector('[role=alert]');
+ const modifiers=form.querySelector('[data-builder-modifiers]');
+ form.onchange=()=>{
+  form.querySelectorAll('[data-item-type]').forEach(section=>{
+   section.disabled=section.hidden=section.dataset.itemType!==input('type').value;
+  });
+  const charges=form.querySelector('[data-builder-charges]');
+  charges.disabled=charges.hidden=!input('resource.enabled').checked;
+ };
+ form.querySelector('[data-builder-mod]').onclick=()=>{
+  const row=document.createElement('div');
+  row.className='pf-builder-mod';
+  row.innerHTML=`<label>Stat<select data-target>${equipmentOptions(EQ_TARGETS,'ac')}</select></label><label>Operation<select data-operation>${equipmentOptions([['add','Add bonus'],['minimum','Set minimum'],['exact','Set exact'],['multiply','Multiply']],'add')}</select></label><label>Value<input data-value type="number" step="any" min="-10000" max="10000" value="1" required></label><button type="button" aria-label="Remove modifier">×</button>`;
+  row.querySelector('button').onclick=()=>{row.remove();form.querySelector('[data-builder-mod]').focus()};
+  modifiers.append(row);
+  row.querySelector('select').focus();
+ };
+ form.onsubmit=e=>{
+  e.preventDefault();
+  if(!form.reportValidity())return;
+  error.textContent='';
+  const item=equipmentItem(input('name').value.trim());
+  if(!item.name){error.textContent='Enter an item name.';input('name').focus();return;}
+  item.cost={};item.range={};
+  for(const control of form.querySelectorAll('[data-eq-field]:enabled')){
+   const value=control.type==='checkbox'?control.checked:control.type==='number'?Number(control.value):control.value.trim();
+   equipmentSetPath(item,control.dataset.eqField,value);
+  }
+  if(input('cost.quantity').value==='')delete item.cost;
+  item.attack.enabled=item.type==='weapon';
+  if(item.attack.enabled){
+   try{
+    parseCustomAttackDice(item.attack.damageDice);
+    if(item.attack.extraDamage)parseCustomAttackDice(item.attack.extraDamage);
+   }catch(e){error.textContent=e.message;return;}
+   if(item.attack.extraDamage&&!item.attack.extraDamageType){error.textContent='Choose a type for the extra damage.';return;}
+   const {normal,long}=item.range;
+   if(long&&(!normal||long<normal)){error.textContent='Long range needs a normal range and cannot be shorter.';return;}
+   if(normal)item.attack.range=normal+(long?'/'+long:'')+' ft.';
+  }
+  if(!item.range.normal)delete item.range;
+  item.modifiers=[...modifiers.children].map(row=>({target:row.querySelector('[data-target]').value,operation:row.querySelector('[data-operation]').value,value:Number(row.querySelector('[data-value]').value)}));
+  item.resource.consumeQuantity=false;
+  if(item.resource.enabled)item.resource.current=item.resource.max;
+  if(item.rarity)item.magic=true;
+  else delete item.rarity;
+  if(onQueue(item))box.close();
+  else error.textContent='This item could not be queued. Check the deposit cart and try again.';
+ };
+ input('name').focus();
+}
 async function rpc(name,args){const {client,user}=connection();if(!client||!user)throw Error('Sign in to use the party fund.');const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message);return data;}
 function chosenParty(c=character()){const ctx=context(),ref=c&&window.ForgeCloud.characterRef(c.id);return ctx.parties.find(p=>p.id===ctx.id&&(p.is_dm||p.character_id===ref?.id))||ctx.parties.find(p=>p.character_id===ref?.id)||ctx.parties.find(p=>p.id===ctx.id)||ctx.parties[0];}
 function actor(partyId){const c=character(),ref=c&&window.ForgeCloud.characterRef(c.id),p=context().parties.find(p=>p.id===partyId);return p&&c&&ref&&p.character_id===ref.id?c:null;}
@@ -68,7 +173,7 @@ addButton.onclick=()=>{
   for(const [key,entry] of pending){
    const row=document.createElement('div');
    row.className='pf-cart-line';
-   row.innerHTML=`<strong>${E(entry.item.name)}</strong><div class="shop-quantity"><button type="button" data-minus aria-label="Decrease ${E(entry.item.name)} quantity">−</button><input type="number" min="1" max="10000" step="1" required inputmode="numeric" value="${entry.quantity}" aria-label="Quantity of ${E(entry.item.name)}"><button type="button" data-plus aria-label="Increase ${E(entry.item.name)} quantity">+</button><button type="button" data-remove aria-label="Remove ${E(entry.item.name)}">×</button></div>`;
+   row.innerHTML=`<div><strong>${E(entry.item.name)}</strong>${entry.catalog?'':'<small class="pf-custom-cart-label">'+E(entry.item.rarity||'Custom item')+'</small>'}</div><div class="shop-quantity"><button type="button" data-minus aria-label="Decrease ${E(entry.item.name)} quantity">−</button><input type="number" min="1" max="10000" step="1" required inputmode="numeric" value="${entry.quantity}" aria-label="Quantity of ${E(entry.item.name)}"><button type="button" data-plus aria-label="Increase ${E(entry.item.name)} quantity">+</button><button type="button" data-remove aria-label="Remove ${E(entry.item.name)}">×</button></div>`;
    const input=row.querySelector('input');
    const plus=row.querySelector('[data-plus]');
    function changeQuantity(delta){
@@ -96,25 +201,35 @@ addButton.onclick=()=>{
   updateSubmit();
  }
  form.oninput=()=>{failure.textContent=status.textContent='';updateSubmit()};
+ function addToCart(key,item,catalog){
+  if(!validParty())return false;
+  const entry=pending.get(key);
+  if(entry?.quantity>=10000){status.textContent='The quantity limit is 10,000 per line.';return false;}
+  if(!entry&&pending.size>=50){status.textContent='A deposit can include up to 50 different item selections.';return false;}
+  const invalidQuantity=form.querySelector('[data-queued-items] input:invalid');
+  if(invalidQuantity){invalidQuantity.reportValidity();return false;}
+  pending.set(key,{catalog,item:entry?.item||item,quantity:(entry?.quantity||0)+1});
+  paintCart();
+  status.textContent='';
+  return true;
+ }
  renderItemExplorerPage(box.querySelector('[data-deposit-catalog]'),(catalog,feedback)=>{
   if(!validParty())return;
   const queue=(item,base,variant)=>{
-   if(!validParty())return;
    const key=JSON.stringify([catalog.index,catalog.name,base?.index,variant]);
-   const entry=pending.get(key);
-   if(entry?.quantity>=10000){status.textContent='The quantity limit is 10,000 per line.';return;}
-   if(!entry&&pending.size>=50){status.textContent='A deposit can include up to 50 different item selections.';return;}
-   const invalidQuantity=form.querySelector('[data-queued-items] input:invalid');
-   if(invalidQuantity){invalidQuantity.reportValidity();return;}
-   pending.set(key,{catalog,item:entry?.item||item,quantity:(entry?.quantity||0)+1});
-   paintCart();
-   status.textContent='';
-   feedback?.([...pending.values()].filter(line=>line.catalog===catalog).reduce((total,line)=>total+line.quantity,0));
+   if(addToCart(key,item,catalog))feedback?.([...pending.values()].filter(line=>line.catalog===catalog).reduce((total,line)=>total+line.quantity,0));
   };
   if(!isMagicItem(catalog)){queue(equipmentItem(catalog.name,catalog));return;}
   const spec=magicPropertySpec(catalog);
   if(spec.kind||spec.variants.length)magicConfirmAdd(null,catalog,undefined,queue);
   else queue(magicPopulateEquipment(catalog));
+ },(name,customize)=>{
+  if(!validParty())return;
+  if(customize){customItemBuilder(name,item=>addToCart(item.id,item));return;}
+  if(!name||name.length>120){status.textContent='Enter an item name of 1–120 characters.';return;}
+  const item=equipmentItem(name);
+  item.resource.consumeQuantity=false;
+  addToCart(JSON.stringify(['plain',name]),item);
  });
  form.onsubmit=async e=>{
   e.preventDefault();
@@ -141,7 +256,7 @@ amount.oninput=enable;main.querySelectorAll('[data-fund-coin]').forEach(b=>b.onc
 async function transact(action,args,c=actor(party.id)){error.textContent='';try{const result=await perform(d,party.id,action,args,c);amount.value='';note.value='';forceStash=true;await load();return result;}catch(e){error.textContent=err(e);return null;}finally{enable();}}
 for(const [sel,action,mode]of [['[data-deposit]','deposit'],['[data-withdraw]','withdraw'],['[data-dm-spend]','dm_adjust','spend']])main.querySelector(sel).onclick=()=>{if(!goodAmount())return;try{const source=action==='deposit'?shopWallet(actor(party.id)):data.coins;if(action!=='dm_adjust'||mode==='spend')ForgeCoinMath.adjust(source,+amount.value,coin,'spend');}catch(e){error.textContent=err(e);return;}transact(action,{amount:+amount.value,coin,note:note.value.trim(),...(mode?{mode}:{})},action==='dm_adjust'?null:actor(party.id));};
 function paint(){if(!data)return;main.querySelector('[data-fund-balances]').innerHTML=Object.keys(ForgeCoinMath.rates).map(k=>`<div data-metal="${k}"><small>${k.toUpperCase()}</small><strong>${E(data.coins[k]||0)}</strong></div>`).join('');main.querySelector('[data-fund-total]').innerHTML=`<span>Total value</span><strong>${E(ForgeCoinMath.total(data.coins)/100)} <small>gp</small></strong>`;const c=actor(party.id);main.querySelector('[data-fund-actor]').textContent=c?'Acting character: '+c.name+' · Personal funds: '+textTotal(shopWallet(c)):data.is_dm?'':'Open your party character’s sheet to transfer coins or items.';
-const stash=main.querySelector('[data-fund-stash]');if(forceStash||!stash.contains(document.activeElement)){forceStash=false;stash.innerHTML=data.stash.map(s=>`<article class="pf-stash-row"><div><strong>${E(s.item.name)}</strong><small>${E(s.quantity)} × ${E(s.item.weight||0)} lb · Added by ${E(s.added_by_name)} (${E(s.character_name)})</small><details><summary>Item details</summary><p>${E(s.item.notes||'No notes')}</p><pre>${E(JSON.stringify({properties:s.item.properties,modifiers:s.item.modifiers,attack:s.item.attack,resource:s.item.resource,magicEffects:s.item.magicEffects},null,2))}</pre></details></div><label>Quantity<input type="number" data-take-qty="${E(s.id)}" min="1" max="${s.quantity}" step="1" value="1" aria-label="Quantity of ${E(s.item.name)} to take"></label><button type="button" data-take="${E(s.id)}" ${c?'':'disabled'}>Take</button>${data.is_dm?`<button type="button" data-stash-edit="${E(s.id)}">Edit</button><button type="button" data-stash-remove="${E(s.id)}">Remove</button>`:''}</article>`).join('')||'<div class="pf-empty"><strong>No shared items yet</strong><p>Items added to the fund will appear here.</p></div>';
+const stash=main.querySelector('[data-fund-stash]');if(forceStash||!stash.contains(document.activeElement)){forceStash=false;stash.innerHTML=data.stash.map(s=>`<article class="pf-stash-row"><div><strong>${E(s.item.name)}</strong><small>${E(s.quantity)} × ${E(s.item.weight||0)} lb · Added by ${E(s.added_by_name)} (${E(s.character_name)})</small><details><summary>Item details</summary><p>${E(s.item.notes||'No notes')}</p><pre>${E(JSON.stringify({properties:s.item.properties,rarity:s.item.rarity,value:s.item.cost,weaponCategory:s.item.weaponCategory,modifiers:s.item.modifiers,attack:s.item.attack,resource:s.item.resource,magicEffects:s.item.magicEffects},null,2))}</pre></details></div><label>Quantity<input type="number" data-take-qty="${E(s.id)}" min="1" max="${s.quantity}" step="1" value="1" aria-label="Quantity of ${E(s.item.name)} to take"></label><button type="button" data-take="${E(s.id)}" ${c?'':'disabled'}>Take</button>${data.is_dm?`<button type="button" data-stash-edit="${E(s.id)}">Edit</button><button type="button" data-stash-remove="${E(s.id)}">Remove</button>`:''}</article>`).join('')||'<div class="pf-empty"><strong>No shared items yet</strong><p>Items added to the fund will appear here.</p></div>';
 stash.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{const input=stash.querySelector('[data-take-qty="'+b.dataset.take+'"]'),qty=Number(input.value);if(!Number.isInteger(qty)||qty<1||qty>Number(input.max)){error.textContent='Choose an available whole quantity.';return;}transact('item_take',{stash_id:b.dataset.take,quantity:qty,note:note.value.trim()});});
 stash.querySelectorAll('[data-stash-remove]').forEach(b=>b.onclick=async()=>{if(await window.forgeConfirm('Remove this shared item? Its details remain in fund history.','Remove shared item'))transact('dm_item_remove',{stash_id:b.dataset.stashRemove,stash_version:data.stash.find(s=>s.id===b.dataset.stashRemove).version,note:note.value.trim()},null)});
 stash.querySelectorAll('[data-stash-edit]').forEach(b=>b.onclick=()=>editItem(data.stash.find(s=>s.id===b.dataset.stashEdit)));

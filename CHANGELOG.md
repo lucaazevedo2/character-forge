@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.11 — Custom Party Fund items (December 9, 2026)
+
+- Queue a plain named item from a catalog search with no matches, or open the custom item builder to enter weapon stats, armor, value, magic bonuses, and charges.
+
 ## 2.2.10 — Equal party XP awards (December 9, 2026)
 
 - Round party XP down to the nearest total divisible by the selected character count. The preview shows the equal share and any XP left over.
