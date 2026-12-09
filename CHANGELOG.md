@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.12 — Clear Party Fund stock counts (December 9, 2026)
+
+- Show the actual stock count beside each shared item. Label the withdrawal amount separately and show it only when a character can take items.
+
 ## 2.2.11 — Custom Party Fund items (December 9, 2026)
 
 - Queue a plain named item from a catalog search with no matches, or open the custom item builder to enter weapon stats, armor, value, magic bonuses, and charges.

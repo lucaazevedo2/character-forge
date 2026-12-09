@@ -265,3 +265,6 @@
  .pf-builder-mod {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .pf-builder-form footer {flex-wrap:wrap}
 }
+
+.pf-stash-title {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;overflow-wrap:anywhere}
+.pf-stock-count {display:inline-block;border-radius:999px;padding:3px 8px;background:#a78bfa20;color:#ded2ff;font-size:12px;font-weight:650;white-space:nowrap}
