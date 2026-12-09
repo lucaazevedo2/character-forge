@@ -54,7 +54,7 @@ grant execute on function public.forge_character_view(uuid) to authenticated;
 create or replace function public.forge_party_award_xp(p_id uuid,p_nonce uuid,p_characters uuid[],p_entries jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare u uuid:=auth.uid(); party public.forge_parties; prior public.forge_party_messages; row public.characters;
- ids uuid[]; entry jsonb; qty numeric; xp numeric; total numeric:=0; n int; idx int:=0; portion bigint; current_xp numeric;
+ ids uuid[]; entry jsonb; qty numeric; xp numeric; total numeric:=0; n int; portion bigint; current_xp numeric;
  awards jsonb:='[]'; request jsonb; receipt jsonb; receipt_id bigint; names text; player_name text;
 begin
  if u is null or not public.forge_account_active() then raise exception 'Sign in to award XP' using errcode='42501';end if;
@@ -79,6 +79,9 @@ begin
  end if;
  if (select count(*) from public.forge_party_messages where party_id=p_id and sender_id=u and gift->>'kind'='xp' and created_at>now()-interval '1 minute')>=30 then raise exception 'Please wait before awarding more XP';end if;
  n:=cardinality(ids);
+ portion:=floor(total/n)::bigint;
+ if portion=0 then raise exception 'Enter at least 1 XP per selected character';end if;
+ total:=portion*n;
  if (select count(*) from public.characters c join public.forge_party_members m on m.character_id=c.id and m.user_id=c.owner_id
      join auth.users player on player.id=c.owner_id where m.party_id=p_id and c.id=any(ids) and c.deleted_at is null and c.owner_id<>u and not coalesce(player.is_anonymous,false))<>n then
   raise exception 'A selected character left the party or is not cloud-saved. Refresh the party.';
@@ -86,7 +89,6 @@ begin
  -- Consistent lock order also matches gifts and shared-fund transfers.
  perform 1 from public.characters where id=any(ids) order by id for update;
  for row in select * from public.characters where id=any(ids) order by id loop
-  portion:=floor(total/n)::bigint+case when idx<mod(total,n) then 1 else 0 end;idx:=idx+1;
   if row.deleted_at is not null then raise exception 'A selected character is no longer available';end if;
   current_xp:=coalesce((row.data->'character'->>'xp')::numeric,0);
   if current_xp='NaN'::numeric or current_xp<0 or current_xp<>trunc(current_xp) or current_xp+portion>1000000000 then raise exception 'A character has an invalid or excessive XP total';end if;

@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.10 — Equal party XP awards (December 9, 2026)
+
+- Round party XP down to the nearest total divisible by the selected character count. The preview shows the equal share and any XP left over.
+
 ## 2.2.9 — Deposit catalog controls (December 9, 2026)
 
 - Refined the Party Fund catalog add button and added a separate quantity badge that keeps the plus visible.
