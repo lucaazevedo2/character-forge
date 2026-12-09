@@ -1,5 +1,10 @@
 # Character Forge — Changelog
 
+## 2.2.7 — Party Fund interface polish (December 9, 2026)
+
+- Highlighted the fund total and coin denominations, improved the history layout, and added clearer controls and empty states.
+- Improved catalog contrast and filters, added rarity badges and quantity feedback, and kept the deposit cart in view while browsing.
+
 ## 2.2.6 — Party Fund deposit cart (December 9, 2026)
 
 - Added a shop-style DM deposit window for browsing and queuing items, adjusting quantities, and adding multiple coin denominations in one transaction.

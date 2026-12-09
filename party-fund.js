@@ -6,12 +6,18 @@ const connection=()=>window.ForgeCloud?.partyConnection()||{};
 const context=()=>window.ForgeParty?.fundContext()||{parties:[]};
 const character=()=>typeof view!=='undefined'&&view==='sheet'&&typeof draft!=='undefined'?draft:null;
 let panel=null,busy=false,zone=null,hover=false,requests=new Map();
-function historyDetail(details){
- if(details.depositCoins&&details.items){
- const coins=Object.keys(ForgeCoinMath.rates).filter(k=>details.depositCoins[k]).map(k=>details.depositCoins[k]+' '+k);
- return [...coins,...details.items.map(item=>item.quantity+' × '+item.name)].join(' · ');
- }
- return details.name?details.quantity+' × '+details.name:(details.mode?details.mode+' ':'')+details.amount+' '+details.coin;
+function historyEntry(t){
+ const {details,kind}=t;
+ const negative=kind==='withdraw'||kind==='dm_item_remove'||kind==='item_taken'&&!t.undo_of||details.mode==='spend';
+ const tone=kind==='dm_item_edit'?'neutral':negative?'negative':'positive';
+ const sign=tone==='neutral'?'':negative?'−':'+';
+ const changes=details.depositCoins&&details.items?[
+  ...Object.keys(ForgeCoinMath.rates).filter(k=>details.depositCoins[k]).map(k=>sign+details.depositCoins[k]+' '+k),
+  ...details.items.map(item=>sign+item.quantity+' × '+item.name)
+ ]:[details.name?sign+details.quantity+' × '+details.name:sign+details.amount+' '+details.coin];
+ const label=details.depositCoins?'Deposit':({item_added:'Item added',item_taken:t.undo_of?'Item returned':'Item taken',dm_item_edit:'Item edited',dm_item_remove:'Item removed',dm_adjust:'Adjustment',deposit:'Deposit',withdraw:'Withdrawal'})[kind]||kind;
+ const actor=t.character_name&&t.character_name!==t.user_name?t.user_name+' ('+t.character_name+')':t.user_name;
+ return `<article class="pf-history-row"><time datetime="${E(t.created_at)}">${E(new Date(t.created_at).toLocaleString())}</time><div class="pf-history-actor"><strong>${E(actor)}</strong><span class="pf-history-tag">${E(label)}</span></div><div class="pf-history-values"><div class="pf-history-changes">${changes.map(change=>`<span class="pf-delta is-${tone}">${E(change)}</span>`).join('')}</div>${details.totalCopper!=null?`<span class="pf-running-total">Total ${E(details.totalCopper/100)} gp</span>`:''}</div>${t.note?`<p>${E(t.note)}</p>`:''}</article>`;
 }
 const textTotal=w=>ForgeCoinMath.total(w)/100+' gp';
 const err=e=>/Could not find.*forge_party_fund|does not exist|schema cache/i.test(e.message)?'The party fund backend is not available yet. Please try again later.':e.message||'The party fund could not update.';
@@ -26,7 +32,7 @@ busy=true;const sheet=document.getElementById('scr-sheet'),wasInert=sheet?.inert
 try{if(!context().parties.some(p=>p.id===partyId)||connection().user?.id!==uid)throw Error('Your party or account changed. Reopen the fund.');const data=await window.ForgeCloud.partyFundAction(c?.id||null,partyId,action,args,ticket);requests.delete(key);return data;}catch(e){if(ticket.committed)requests.delete(key);throw e;}finally{busy=false;if(sheet)sheet.inert=wasInert;disabled.forEach(([n,old])=>{if(n.isConnected)n.disabled=old});}}
 function missing(d){const main=d.querySelector('main'),{user}=connection();main.innerHTML=`<p>${user?'Join a party and select this character to share coins and equipment.':'Sign in to share a party fund. Your local coins and items stay on this device.'}</p><div class="pf-actions">${!user?'<button type="button" data-signin>Sign in</button>':''}<button type="button" data-join>Join or create a party</button></div>`;main.querySelector('[data-signin]')?.addEventListener('click',()=>{d.close();window.ForgeCloud.signIn()});main.querySelector('[data-join]').onclick=()=>{d.close();window.ForgeParty.open()};}
 function open(partyId){if(panel?.isConnected){panel.focus();return;}const d=makeDialog('Party Fund');panel=d;const choices=context().parties;if(!connection().user||!choices.length){missing(d);return;}let party=choices.find(p=>p.id===partyId)||chosenParty(),data=null,channel=null,interval=null,loading=false,sequence=0,history=new Map(),oldest=null,more=false,forceStash=false;const uid=connection().user.id;
-const main=d.querySelector('main');main.innerHTML=`<label>Party<select data-fund-party>${choices.map(p=>`<option value="${E(p.id)}">${E(p.name)}</option>`).join('')}</select></label><div class="pf-live-row"><span role="status" data-live-status>Loading…</span><div class="pf-top-actions"><button type="button" class="pf-primary" data-dm-add hidden>＋ Add</button><button type="button" data-fund-refresh>Refresh</button></div></div><p role="alert" data-fund-error></p><section><h3>Shared coins</h3><div class="pf-balances" data-fund-balances></div><p data-fund-total></p><p class="pf-caption" data-fund-actor></p><details data-coin-actions hidden><summary>Manage coins</summary><form data-fund-coins><label>Amount<input type="number" inputmode="decimal" min="1" step="1" required data-fund-amount></label><div class="pf-coins" role="group" aria-label="Coin type">${coinsHTML('fund')}</div><label>Note (optional)<input maxlength="300" data-fund-note placeholder="Supplies for the expedition"></label><div class="pf-actions" data-player-coins><button type="button" data-deposit disabled>Deposit</button><button type="button" data-withdraw disabled>Withdraw</button></div><div class="pf-dm-coins" hidden><button type="button" data-dm-spend disabled>Spend from fund</button></div></form></details></section><section><h3>Shared items</h3><p class="pf-caption" data-stash-help hidden>Send an item from its equipment details, or drag its reorder handle to the party-fund drop zone.</p><div data-fund-stash></div></section><section><h3>History</h3><div data-fund-history></div><div class="pf-history-actions"><button type="button" data-history-toggle aria-expanded="false" hidden>Show full history</button><button type="button" data-fund-older hidden>Load older transactions</button></div></section>`;
+const main=d.querySelector('main');main.innerHTML=`<label>Party<select data-fund-party>${choices.map(p=>`<option value="${E(p.id)}">${E(p.name)}</option>`).join('')}</select></label><div class="pf-live-row"><span role="status" data-live-status>Loading…</span><div class="pf-top-actions"><button type="button" class="pf-primary" data-dm-add hidden>Add coins/items</button><button type="button" data-fund-refresh aria-label="Refresh fund" title="Refresh fund"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M5.7 8a7 7 0 0 1 11.6-1L20 12M4 12l2.7 5a7 7 0 0 0 11.6-1"/></svg></button></div></div><p role="alert" data-fund-error></p><section><h3>Shared coins</h3><div class="pf-balances" data-fund-balances></div><p data-fund-total></p><p class="pf-caption" data-fund-actor></p><details data-coin-actions hidden><summary>Manage coins</summary><form data-fund-coins><label>Amount<input type="number" inputmode="decimal" min="1" step="1" required data-fund-amount></label><div class="pf-coins" role="group" aria-label="Coin type">${coinsHTML('fund')}</div><label>Note (optional)<input maxlength="300" data-fund-note placeholder="Supplies for the expedition"></label><div class="pf-actions" data-player-coins><button type="button" data-deposit disabled>Deposit</button><button type="button" data-withdraw disabled>Withdraw</button></div><div class="pf-dm-coins" hidden><button type="button" data-dm-spend disabled>Spend from fund</button></div></form></details></section><section><h3>Shared items</h3><p class="pf-caption" data-stash-help hidden>Send an item from its equipment details, or drag its reorder handle to the party-fund drop zone.</p><div data-fund-stash></div></section><section><h3>History</h3><div data-fund-history></div><div class="pf-history-actions"><button type="button" data-history-toggle aria-expanded="false" hidden>Show full history</button><button type="button" data-fund-older hidden>Load older transactions</button></div></section>`;
 const selector=main.querySelector('[data-fund-party]');selector.value=party.id;const amount=main.querySelector('[data-fund-amount]'),note=main.querySelector('[data-fund-note]'),error=main.querySelector('[data-fund-error]');let coin='gp',depositDialog,historyExpanded=false;
 const addButton=main.querySelector('[data-dm-add]');
 const historyToggle=main.querySelector('[data-history-toggle]');
@@ -35,22 +41,25 @@ addButton.onclick=()=>{
  const partyId=party.id;
  const box=makeDialog('Add to Party Fund','pf-deposit-dialog');
  depositDialog=box;
- box.querySelector('main').innerHTML=`<div class="pf-deposit-layout"><div data-deposit-catalog></div><form data-dm-deposit-form class="pf-deposit-cart"><h3>Deposit cart</h3><p class="pf-caption" data-cart-count></p><div data-queued-items></div><fieldset class="pf-deposit-coins"><legend>Coins to add</legend><div>${Object.keys(ForgeCoinMath.rates).map(k=>`<label>${k.toUpperCase()}<input type="number" inputmode="numeric" min="0" max="9007199254740" step="1" placeholder="0" data-dm-coin="${k}"></label>`).join('')}</div></fieldset><label>Note (optional)<input maxlength="300" data-dm-note></label><button type="submit" class="pf-primary" data-dm-submit disabled>Add to fund</button><p role="alert" data-dm-error></p><p role="status" data-dm-status></p></form></div>`;
+ box.querySelector('main').innerHTML=`<div class="pf-deposit-layout"><div data-deposit-catalog></div><form data-dm-deposit-form class="pf-deposit-cart"><h3>Deposit cart</h3><p class="pf-caption" data-cart-count></p><div data-queued-items></div><fieldset class="pf-deposit-coins"><legend>Coins to add</legend><div>${Object.keys(ForgeCoinMath.rates).map(k=>`<label data-metal="${k}">${k.toUpperCase()}<input type="number" inputmode="numeric" min="0" max="9007199254740" step="1" placeholder="0" data-dm-coin="${k}"></label>`).join('')}</div></fieldset><label>Note (optional)<input maxlength="300" data-dm-note></label><button type="submit" class="pf-primary" data-dm-submit aria-describedby="pf-deposit-help" disabled>Add to fund</button><p class="pf-caption pf-deposit-help" id="pf-deposit-help"></p><p role="alert" data-dm-error></p><p role="status" data-dm-status></p></form></div>`;
  const form=box.querySelector('form'),submit=form.querySelector('[data-dm-submit]');
  const failure=form.querySelector('[data-dm-error]'),status=form.querySelector('[data-dm-status]');
  const pending=new Map(),coinFields=[...form.querySelectorAll('[data-dm-coin]')];
  const validParty=()=>box.isConnected&&party.id===partyId&&data?.is_dm&&connection().user?.id===uid;
  function updateSubmit(){
-  submit.disabled=!validParty()||!form.checkValidity()||
-   (!pending.size&&!coinFields.some(input=>Number(input.value)>0));
+  const hasDeposit=pending.size||coinFields.some(input=>Number(input.value)>0);
+  const valid=form.checkValidity();
+  submit.disabled=!validParty()||!valid||!hasDeposit;
+  form.querySelector('.pf-deposit-help').textContent=!valid?'Check the highlighted amounts.':hasDeposit?'':'Enter coins or add items to continue.';
  }
  function paintCount(){
   const count=[...pending.values()].reduce((total,entry)=>total+entry.quantity,0);
-  form.querySelector('[data-cart-count]').textContent=count?count+' item'+(count===1?'':'s'):'Use + in Browse items to build your deposit.';
+  form.querySelector('[data-cart-count]').textContent=count?count+' item'+(count===1?'':'s'):'0 items';
  }
  function paintCart(){
   const list=form.querySelector('[data-queued-items]');
   list.replaceChildren();
+  if(!pending.size)list.innerHTML='<div class="pf-empty"><strong>No items yet</strong><p>Items you pick will appear here.</p></div>';
   paintCount();
   for(const [key,entry] of pending){
    const row=document.createElement('div');
@@ -82,7 +91,7 @@ addButton.onclick=()=>{
   updateSubmit();
  }
  form.oninput=()=>{failure.textContent='';updateSubmit()};
- renderItemExplorerPage(box.querySelector('[data-deposit-catalog]'),catalog=>{
+ renderItemExplorerPage(box.querySelector('[data-deposit-catalog]'),(catalog,feedback)=>{
   if(!validParty())return;
   const queue=(item,base,variant)=>{
    if(!validParty())return;
@@ -92,9 +101,10 @@ addButton.onclick=()=>{
    if(!entry&&pending.size>=50){status.textContent='A deposit can include up to 50 different item selections.';return;}
    const invalidQuantity=form.querySelector('[data-queued-items] input:invalid');
    if(invalidQuantity){invalidQuantity.reportValidity();return;}
-   pending.set(key,{item:entry?.item||item,quantity:(entry?.quantity||0)+1});
+   pending.set(key,{catalog,item:entry?.item||item,quantity:(entry?.quantity||0)+1});
    paintCart();
    status.textContent=item.name+' added to the deposit cart.';
+   feedback?.([...pending.values()].filter(line=>line.catalog===catalog).reduce((total,line)=>total+line.quantity,0));
   };
   if(!isMagicItem(catalog)){queue(equipmentItem(catalog.name,catalog));return;}
   const spec=magicPropertySpec(catalog);
@@ -125,15 +135,15 @@ function enable(){const enabled=goodAmount()&&data;main.querySelector('[data-dep
 amount.oninput=enable;main.querySelectorAll('[data-fund-coin]').forEach(b=>b.onclick=()=>{coin=b.dataset.fundCoin;main.querySelectorAll('[data-fund-coin]').forEach(n=>n.setAttribute('aria-pressed',String(n===b)))});main.querySelector('form').onsubmit=e=>e.preventDefault();
 async function transact(action,args,c=actor(party.id)){error.textContent='';try{const result=await perform(d,party.id,action,args,c);amount.value='';note.value='';forceStash=true;await load();return result;}catch(e){error.textContent=err(e);return null;}finally{enable();}}
 for(const [sel,action,mode]of [['[data-deposit]','deposit'],['[data-withdraw]','withdraw'],['[data-dm-spend]','dm_adjust','spend']])main.querySelector(sel).onclick=()=>{if(!goodAmount())return;try{const source=action==='deposit'?shopWallet(actor(party.id)):data.coins;if(action!=='dm_adjust'||mode==='spend')ForgeCoinMath.adjust(source,+amount.value,coin,'spend');}catch(e){error.textContent=err(e);return;}transact(action,{amount:+amount.value,coin,note:note.value.trim(),...(mode?{mode}:{})},action==='dm_adjust'?null:actor(party.id));};
-function paint(){if(!data)return;main.querySelector('[data-fund-balances]').innerHTML=Object.keys(ForgeCoinMath.rates).map(k=>`<div><small>${k.toUpperCase()}</small><strong>${E(data.coins[k]||0)}</strong></div>`).join('');main.querySelector('[data-fund-total]').textContent='Total value: '+textTotal(data.coins);const c=actor(party.id);main.querySelector('[data-fund-actor]').textContent=c?'Acting character: '+c.name+' · Personal funds: '+textTotal(shopWallet(c)):data.is_dm?'':'Open your party character’s sheet to transfer coins or items.';
-const stash=main.querySelector('[data-fund-stash]');if(forceStash||!stash.contains(document.activeElement)){forceStash=false;stash.innerHTML=data.stash.map(s=>`<article class="pf-stash-row"><div><strong>${E(s.item.name)}</strong><small>${E(s.quantity)} × ${E(s.item.weight||0)} lb · Added by ${E(s.added_by_name)} (${E(s.character_name)})</small><details><summary>Item details</summary><p>${E(s.item.notes||'No notes')}</p><pre>${E(JSON.stringify({properties:s.item.properties,modifiers:s.item.modifiers,attack:s.item.attack,resource:s.item.resource,magicEffects:s.item.magicEffects},null,2))}</pre></details></div><label>Quantity<input type="number" data-take-qty="${E(s.id)}" min="1" max="${s.quantity}" step="1" value="1" aria-label="Quantity of ${E(s.item.name)} to take"></label><button type="button" data-take="${E(s.id)}" ${c?'':'disabled'}>Take</button>${data.is_dm?`<button type="button" data-stash-edit="${E(s.id)}">Edit</button><button type="button" data-stash-remove="${E(s.id)}">Remove</button>`:''}</article>`).join('')||'<p>The party stash is empty.</p>';
+function paint(){if(!data)return;main.querySelector('[data-fund-balances]').innerHTML=Object.keys(ForgeCoinMath.rates).map(k=>`<div data-metal="${k}"><small>${k.toUpperCase()}</small><strong>${E(data.coins[k]||0)}</strong></div>`).join('');main.querySelector('[data-fund-total]').innerHTML=`<span>Total value</span><strong>${E(ForgeCoinMath.total(data.coins)/100)} <small>gp</small></strong>`;const c=actor(party.id);main.querySelector('[data-fund-actor]').textContent=c?'Acting character: '+c.name+' · Personal funds: '+textTotal(shopWallet(c)):data.is_dm?'':'Open your party character’s sheet to transfer coins or items.';
+const stash=main.querySelector('[data-fund-stash]');if(forceStash||!stash.contains(document.activeElement)){forceStash=false;stash.innerHTML=data.stash.map(s=>`<article class="pf-stash-row"><div><strong>${E(s.item.name)}</strong><small>${E(s.quantity)} × ${E(s.item.weight||0)} lb · Added by ${E(s.added_by_name)} (${E(s.character_name)})</small><details><summary>Item details</summary><p>${E(s.item.notes||'No notes')}</p><pre>${E(JSON.stringify({properties:s.item.properties,modifiers:s.item.modifiers,attack:s.item.attack,resource:s.item.resource,magicEffects:s.item.magicEffects},null,2))}</pre></details></div><label>Quantity<input type="number" data-take-qty="${E(s.id)}" min="1" max="${s.quantity}" step="1" value="1" aria-label="Quantity of ${E(s.item.name)} to take"></label><button type="button" data-take="${E(s.id)}" ${c?'':'disabled'}>Take</button>${data.is_dm?`<button type="button" data-stash-edit="${E(s.id)}">Edit</button><button type="button" data-stash-remove="${E(s.id)}">Remove</button>`:''}</article>`).join('')||'<div class="pf-empty"><strong>No shared items yet</strong><p>Items added to the fund will appear here.</p></div>';
 stash.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>{const input=stash.querySelector('[data-take-qty="'+b.dataset.take+'"]'),qty=Number(input.value);if(!Number.isInteger(qty)||qty<1||qty>Number(input.max)){error.textContent='Choose an available whole quantity.';return;}transact('item_take',{stash_id:b.dataset.take,quantity:qty,note:note.value.trim()});});
 stash.querySelectorAll('[data-stash-remove]').forEach(b=>b.onclick=async()=>{if(await window.forgeConfirm('Remove this shared item? Its details remain in fund history.','Remove shared item'))transact('dm_item_remove',{stash_id:b.dataset.stashRemove,stash_version:data.stash.find(s=>s.id===b.dataset.stashRemove).version,note:note.value.trim()},null)});
 stash.querySelectorAll('[data-stash-edit]').forEach(b=>b.onclick=()=>editItem(data.stash.find(s=>s.id===b.dataset.stashEdit)));
 }
 paintHistory();enable();}
 function paintHistory(){
-const entries=[...history.values()].sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));main.querySelector('[data-fund-history]').innerHTML=(historyExpanded?entries:entries.slice(0,3)).map(t=>`<article class="pf-history-row"><time datetime="${E(t.created_at)}">${E(new Date(t.created_at).toLocaleString())}</time><strong>${E(t.user_name)} · ${E(t.character_name)} · ${E(t.details.depositCoins?'DM deposit':({item_added:'Item added',item_taken:t.undo_of?'Item returned (Undo)':'Item taken',dm_item_edit:'DM item edit',dm_item_remove:'DM item removed',dm_adjust:'DM adjustment',deposit:'Deposit',withdraw:'Withdraw'})[t.kind]||t.kind)}</strong><p>${E(historyDetail(t.details))}${t.details.totalCopper!==undefined?' · Fund total '+E(t.details.totalCopper/100)+' gp':''}</p>${t.note?`<p>${E(t.note)}</p>`:''}</article>`).join('')||'<p>No transactions yet.</p>';const list=main.querySelector('[data-fund-history]');
+const entries=[...history.values()].sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id));main.querySelector('[data-fund-history]').innerHTML=(historyExpanded?entries:entries.slice(0,3)).map(historyEntry).join('')||'<p>No transactions yet.</p>';const list=main.querySelector('[data-fund-history]');
 list.classList.toggle('pf-history-expanded',historyExpanded);
 if(historyExpanded){list.tabIndex=0;list.setAttribute('role','region');list.setAttribute('aria-label','Full transaction history');}
 else{for(const attr of ['tabindex','role','aria-label'])list.removeAttribute(attr);}
