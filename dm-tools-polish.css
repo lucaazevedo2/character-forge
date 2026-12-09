@@ -42,15 +42,14 @@ body.dm-tools-view .dm-pc-metrics{flex-wrap:wrap;gap:8px 16px}
 body.dm-tools-view .dm-view-actions{gap:8px;margin-top:auto;padding-top:14px;align-items:stretch}
 body.dm-tools-view .dm-view-actions>*{max-width:100%}
 body.dm-tools-view .dm-sheet-link{padding:8px 4px;min-height:44px;box-sizing:border-box;line-height:1.5}
-/* Compact portraits remain unboxed; labels and actions use their own flow. */
-body.dm-tools-view .dm-roster-compact .dm-roster{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:24px 16px}
+/* Keep room for a 176px portrait and 4px of tile padding on each side. */
+body.dm-tools-view .dm-roster-compact .dm-roster{grid-template-columns:repeat(auto-fit,minmax(min(100%,184px),1fr));gap:24px 16px}
 body.dm-tools-view .dm-roster-compact .dm-pc-card{background:none;border:0;border-radius:0;padding:8px 4px;box-shadow:none}
-body.dm-tools-view .dm-roster-compact .dm-roster-portrait{width:88px;height:88px}
+body.dm-tools-view .dm-roster-compact .dm-roster-portrait{width:min(176px,100%);height:auto;aspect-ratio:1}
 body.dm-tools-view .dm-roster-compact .dm-roster-identity{justify-items:center}
 body.dm-tools-view .dm-roster-compact .dm-roster-identity strong{text-align:center}
 body.dm-tools-view .dm-roster-compact .dm-pc-open{display:flex;flex-direction:column;gap:10px;text-align:center}
 body.dm-tools-view .dm-roster-compact .party-condition-icons{justify-content:center}
-body.dm-tools-view .dm-roster-compact .dm-view-actions{justify-content:center;flex-direction:column;align-items:center}
 body.dm-tools-view .party-combat{padding:20px;border:1px solid var(--dm-edge);border-radius:16px;background:#181e2c}
 body.dm-tools-view .party-combat>header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:20px}
 body.dm-tools-view .party-combat h4{font-size:20px;line-height:1.4;margin:6px 0 0}

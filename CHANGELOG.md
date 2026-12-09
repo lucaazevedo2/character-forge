@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.5 — Larger compact DM portraits (December 9, 2026)
+
+- Doubled compact DM roster portraits from 88 to 176 pixels and let the roster wrap as the party grows.
+
 ## 2.2.4 — Compact DM roster (December 9, 2026)
 
 - Open a character portrait to view stats, open the full sheet, or remove an eligible member. Compact roster tiles show the portrait, name, and status indicators.
