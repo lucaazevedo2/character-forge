@@ -1,5 +1,10 @@
 # Character Forge — Changelog
 
+## 2.2.6 — Party Fund deposit cart (December 9, 2026)
+
+- Added a shop-style DM deposit window for browsing and queuing items, adjusting quantities, and adding multiple coin denominations in one transaction.
+- Simplified the fund overview and made the full transaction history expandable. The overview shows the three most recent entries.
+
 ## 2.2.5 — Larger compact DM portraits (December 9, 2026)
 
 - Doubled compact DM roster portraits from 88 to 176 pixels and let the roster wrap as the party grows.
