@@ -1,5 +1,9 @@
 # Character Forge — Changelog
 
+## 2.2.4 — Compact DM roster (December 9, 2026)
+
+- Open a character portrait to view stats, open the full sheet, or remove an eligible member. Compact roster tiles show the portrait, name, and status indicators.
+
 ## 2.2.3 — Blacksmith favicon (December 6, 2026)
 
 - Added the Character Forge blacksmith silhouette as the browser tab icon.
